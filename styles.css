@@ -2800,6 +2800,77 @@
       .rnd-video-frame { width: min(325px, 86vw); }
     }
 
+    /* ---- Shop page: compact hero so the Making Of shows at first glance (v33) ---- */
+    .shop-full { min-height: 0; padding: 3.75rem 2rem 3.25rem; }
+    .shop-inner h1 { font-size: clamp(2.4rem, 6vw, 3.9rem); margin-bottom: 1.1rem; }
+    .shop-inner h1 em { line-height: 0.85; }
+    .shop-inner .launch-pill { font-size: 1.5rem; padding: 0.3rem 1.6rem; margin: 0.6rem 0 1.25rem; }
+    .shop-inner p { line-height: 1.75; margin-bottom: 0.6rem; }
+    .shop-inner .shop-quote { margin: 0.9rem 0 1.4rem; font-size: 1.05rem; }
+    .shop-scroll-hint {
+      margin-top: 0.2rem;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.82rem; font-weight: 600;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--maroon);
+      background: var(--pink-soft);
+      padding: 0.55rem 1.3rem;
+      border-radius: 50px;
+      box-shadow: 0 3px 0 var(--pink);
+    }
+    .rnd-section { padding-top: 3.25rem; }
+
+    /* Intro row: video beside the heading + text */
+    .rnd-intro {
+      display: grid;
+      grid-template-columns: 325px minmax(0, 1fr);
+      grid-template-areas: "video head" "video body";
+      grid-template-rows: auto 1fr;
+      column-gap: 3.5rem;
+      max-width: 900px;
+      margin: 0 auto 4.5rem;
+    }
+    .rnd-intro .rnd-video-frame { grid-area: video; align-self: center; }
+    .rnd-intro-head { grid-area: head; align-self: start; margin: 1.5rem 0 1.1rem; }
+    .rnd-intro-head .eyebrow { display: inline-block; margin-bottom: 0.8rem; }
+    .rnd-intro-head h2 {
+      font-family: 'Playfair Display', serif;
+      font-weight: 400;
+      font-size: clamp(2rem, 4.4vw, 3rem);
+      color: var(--maroon-deep);
+      line-height: 1.05;
+    }
+    .rnd-intro-head h2 em {
+      font-family: 'Italianno', cursive;
+      font-style: normal;
+      font-size: 1.45em;
+      color: var(--pink-hot);
+      display: inline-block;
+      transform: rotate(-3deg);
+      line-height: 0.6;
+    }
+    .rnd-intro-body { grid-area: body; align-self: start; }
+    .rnd-intro-body p { color: var(--text-mid); line-height: 1.8; font-size: 0.98rem; margin-bottom: 1rem; }
+    .rnd-intro-body .rnd-peek {
+      font-family: 'Dancing Script', cursive;
+      font-size: 1.3rem; line-height: 1.45;
+      color: var(--maroon-soft);
+      margin-bottom: 1.4rem;
+    }
+
+    @media (max-width: 860px) {
+      .shop-full { padding: 3rem 1.25rem 2.75rem; }
+      .rnd-section { padding-top: 3rem; }
+      .rnd-intro {
+        grid-template-columns: 1fr;
+        grid-template-areas: "head" "video" "body";
+        text-align: center;
+        margin-bottom: 3.5rem;
+      }
+      .rnd-intro .rnd-video-frame { width: min(325px, 86vw); justify-self: center; margin-bottom: 1.75rem; }
+      .rnd-intro-head { margin: 0 0 1.75rem; }
+    }
+
     /* =====================================================
        ABOUT PAGE
        ===================================================== */
