@@ -1759,6 +1759,7 @@ function applyContactLinks() {
     'about-ig':            ig,
     'footer-wa':           `${wa}?text=${encodeURIComponent(CONFIG.WA_MSG_GENERAL)}`,
     'footer-ig':           ig,
+    'rnd-ig':              ig,
   };
   for (const [id, href] of Object.entries(map)) { const el = document.getElementById(id); if (el) el.href = href; }
 }

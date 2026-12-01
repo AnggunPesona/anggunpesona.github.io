@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Italianno&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@300;400;500;600;700&family=Dancing+Script:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=31">
+  <link rel="stylesheet" href="/styles.css?v=32">
 </head>
 <body>
 
@@ -50,8 +50,111 @@
         </div>
         <p class="signup-msg" id="shopMsg" style="margin-top:1rem;color:var(--maroon);"></p>
       </div>
+      <a href="#making-of" class="shop-scroll-hint">see how it's being made ↓</a>
     </div>
   </div>
+
+  <!-- =====================================================
+       R&D JOURNAL — the making of our own label
+       (timeline: set each step to done / now / blank)
+       ===================================================== -->
+  <section class="rnd-section" id="making-of">
+    <div class="rnd-wrap">
+
+      <div class="rnd-head">
+        <span class="eyebrow">The Making Of · R&amp;D Journal</span>
+        <h2>Designed by us,<br><em>tested</em> by real feet</h2>
+        <p>Our own label isn't being designed behind closed doors. Before anything launches, our samples are being worn through real days — so we know honestly what feels good, what pinches, and what looks right.</p>
+      </div>
+
+
+      <!-- Journey timeline: set each step to done / now / (blank = up next) -->
+      <h3 class="rnd-subhead">Where we are <em>so far</em></h3>
+      <ol class="rnd-timeline">
+        <li class="rnd-step done">
+          <div class="rnd-dot">✏️</div>
+          <h4>Sketch &amp; source</h4>
+          <p>Design direction, fabrics and colours chosen.</p>
+          <span class="rnd-chip">Done</span>
+        </li>
+        <li class="rnd-step done">
+          <div class="rnd-dot">🧵</div>
+          <h4>First samples</h4>
+          <p>Our very first pairs made and in hand.</p>
+          <span class="rnd-chip">Done</span>
+        </li>
+        <li class="rnd-step now">
+          <div class="rnd-dot">👣</div>
+          <h4>Wear-test</h4>
+          <p>Comfort and fit tested over real, full days.</p>
+          <span class="rnd-chip">In progress</span>
+        </li>
+        <li class="rnd-step">
+          <div class="rnd-dot">📐</div>
+          <h4>Refine</h4>
+          <p>Adjusting the details based on the wear-test notes.</p>
+          <span class="rnd-chip">Up next</span>
+        </li>
+        <li class="rnd-step">
+          <div class="rnd-dot">🎀</div>
+          <h4>Launch</h4>
+          <p>The final pairs, ready for you.</p>
+          <span class="rnd-chip">Up next</span>
+        </li>
+      </ol>
+
+      <!-- What we're testing -->
+      <h3 class="rnd-subhead">What we're <em>testing</em></h3>
+      <div class="rnd-notes">
+        <div class="rnd-note">
+          <h4>Comfort</h4>
+          <ul>
+            <li>All-day wear, not just photo-day wear</li>
+            <li>Cushioning underfoot</li>
+            <li>No rubbing at the heel or strap</li>
+          </ul>
+        </div>
+        <div class="rnd-note">
+          <h4>Fit</h4>
+          <ul>
+            <li>Does it run true to size?</li>
+            <li>Room for wider feet</li>
+            <li>Strap and buckle sit just right</li>
+          </ul>
+        </div>
+        <div class="rnd-note">
+          <h4>Design</h4>
+          <ul>
+            <li>Bold colours that still feel easy to wear</li>
+            <li>A fun pop for festive and everyday outfits</li>
+            <li>Prints and trims that look as good in person as on camera</li>
+            <li>Details that hold up after wear</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Wear-test video (TikTok) -->
+      <h3 class="rnd-subhead">Watch the <em>wear-test</em></h3>
+      <div class="rnd-video">
+        <div class="rnd-video-frame">
+          <iframe src="https://www.tiktok.com/player/v1/7704940674608532744?description=1&music_info=0&rel=0"
+                  title="Anggun Pesona wear-test on TikTok"
+                  allow="fullscreen; encrypted-media; picture-in-picture"
+                  loading="lazy"></iframe>
+        </div>
+        <div class="rnd-video-text">
+          <p>A peek at the samples we're developing and testing right now. Not released yet, still very much in R&amp;D.</p>
+          <a id="rnd-tiktok" href="https://www.tiktok.com/@batsuchann/video/7704940674608532744" target="_blank" rel="noopener" class="btn btn-maroon">Watch on TikTok ↗</a>
+        </div>
+      </div>
+
+      <div class="rnd-cta">
+        <p>follow the journey as it happens ♡</p>
+        <a id="rnd-ig" href="#" target="_blank" class="btn btn-instagram">Follow on Instagram</a>
+      </div>
+
+    </div>
+  </section>
 </div>
 
 
@@ -81,6 +184,6 @@
 <button id="scrollTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Scroll to top">↑</button>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<script src="/script.js?v=31"></script>
+<script src="/script.js?v=32"></script>
 </body>
 </html>
