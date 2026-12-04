@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Anggun Pesona — Elevating Your Basics, For Your Inner Chics</title>
+  <title>Bridal Catalogue · Anggun Pesona</title>
+  <meta name="description" content="Bridal heels, pumps and flats curated by Anggun Pesona — shop by wedding colour, shoe shade, heel height and size, with honest sizing notes from our brides.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Italianno&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@300;400;500;600;700&family=Dancing+Script:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css?v=31">
+  <link rel="stylesheet" href="/bridal/bridal.css?v=6">
 </head>
 <body>
 
@@ -36,21 +38,142 @@
 </nav>
 
 <div class="page" id="page-bridal">
-  <!-- MAINTENANCE MODE (2026-12-01): bridal page is being rebuilt as its own catalogue.
-       The full previous page is kept in git history and in the Masterplan folder backup. -->
-  <div class="shop-full">
-    <div class="shop-inner">
-      <span class="eyebrow">Anggun Pesona Bridal</span>
-      <h1>Bridal<br><em>catalogue</em></h1>
-      <div class="launch-pill">✦ Under Maintenance ✦</div>
-      <p>We're giving our bridal page a fresh new look — soon you'll be able to browse a dedicated bridal catalogue of heels, all in one place.</p>
-      <p class="shop-quote">"Walk magical steps on your big day."</p>
-      <p>Have a wedding coming up? Message us in the meantime and we'll be happy to help you find your perfect pair.</p>
-      <div class="cta-row" style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;margin-top:1.5rem;">
-        <a id="bridal-wa" href="#" target="_blank" class="btn btn-whatsapp">Message us on WhatsApp</a>
-        <a id="bridal-ig" href="#" target="_blank" class="btn btn-instagram">DM us on Instagram</a>
+  <div class="page-hero br-hero">
+    <span class="eyebrow" style="color:var(--pink-soft)">Anggun Pesona Bridal</span>
+    <h1>Bridal <em>Catalogue</em></h1>
+    <p>Wedding heels, pumps &amp; flats — find your pair by wedding colour, shade, heel height and size. Walk magical steps on your big day.</p>
+  </div>
+
+  <div class="br-wrap">
+    <div class="br-steps">
+      <span><b>1.</b> Pick your wedding colours</span>
+      <span><b>2.</b> Read “what to look out for”</span>
+      <span><b>3.</b> Tap a pair &amp; WhatsApp us your size</span>
+    </div>
+
+    <!-- READY NOW: anything in the In-Stocks sheet whose Category includes "Bridal".
+         1–2 pairs → small link (br-instock-pill); 3+ pairs → the full strip below. -->
+    <div class="br-instock-pill" id="br-instock-pill" style="display:none;"></div>
+    <a class="br-custom-teaser" href="#custom">
+      <span class="br-ct-ic">💍</span>
+      <span><b>Dreaming of a pair made just for you?</b> We also source <em>customized bridal heels</em> — you share the vision, we handle everything with the maker, and delivery is free.</span>
+      <span class="br-ct-go">See how →</span>
+    </a>
+    <section class="br-instock" id="br-instock" style="display:none;">
+      <div class="br-instock-head">
+        <h2>✦ Ready now · in-stock bridal<small id="br-instock-count"></small></h2>
+        <a href="/instocks">See all in-stocks →</a>
+      </div>
+      <div class="br-instock-track" id="br-instock-track"></div>
+    </section>
+
+    <!-- WHAT TO LOOK OUT FOR: BridalNotes tab -->
+    <section class="br-notes" id="br-notes">
+      <span class="tape tl"></span><span class="tape tr"></span>
+      <div class="br-notes-head">
+        <h2>What to look out for</h2>
+        <span id="br-notes-brand"></span>
+      </div>
+      <div class="br-notes-list" id="br-notes-list"></div>
+    </section>
+
+    <div class="br-layout">
+      <div class="br-filter-back" id="br-filter-back" onclick="brCloseFilters()"></div>
+      <aside class="br-filters" id="br-filters" aria-label="Filter bridal shoes">
+        <div class="br-filters-head">
+          <h3>Find your pair</h3>
+          <div><button type="button" class="br-clear" id="br-clear" onclick="brClear()" style="display:none;">Clear all</button>
+          <button type="button" class="br-close" onclick="brCloseFilters()" aria-label="Close filters">✕</button></div>
+        </div>
+        <div class="br-frow">
+          <div class="br-flabel">My wedding colours</div>
+          <div class="br-theme-chips" id="br-theme-chips"></div>
+          <div class="br-theme-hint" id="br-theme-hint"></div>
+        </div>
+        <div class="br-frow"><div class="br-flabel">Shoe shade</div><div class="chip-row" id="br-fam-chips"></div></div>
+        <div class="br-frow"><div class="br-flabel">Look</div><div class="chip-row" id="br-look-chips"></div></div>
+        <div class="br-frow"><div class="br-flabel">Style</div><div class="chip-row" id="br-sil-chips"></div></div>
+        <div class="br-frow"><div class="br-flabel">Heel height</div><div class="chip-row" id="br-heel-chips"></div></div>
+        <div class="br-frow">
+          <div class="br-flabel">My size (EU)</div><div class="chip-row" id="br-size-chips"></div>
+          <label class="br-wide" id="br-wide-row"><input type="checkbox" id="br-wide" onchange="brSetWide(this.checked)"> Wide fit only</label>
+        </div>
+        <div class="br-frow"><div class="br-flabel">Budget</div><div class="chip-row" id="br-budget-chips"></div></div>
+        <div class="br-frow" id="br-brand-row" style="display:none;"><div class="br-flabel">Brand</div><div class="chip-row" id="br-brand-chips"></div></div>
+        <button type="button" class="sheet-apply br-close-apply" onclick="brCloseFilters()" style="width:100%;margin-top:.6rem;">Show pairs</button>
+      </aside>
+
+      <div>
+        <div class="br-toolbar">
+          <div class="br-result" id="br-result"></div>
+          <div class="br-tools">
+            <button type="button" class="filter-btn br-fbtn" onclick="brOpenFilters()"><span class="filter-btn-ic" aria-hidden="true">☰</span><span>Filters</span><span class="filter-count" id="br-filter-count" style="display:none;">0</span></button>
+            <select class="filter-select" onchange="brSetSort(this.value)" aria-label="Sort">
+              <option value="featured">Featured</option>
+              <option value="price-asc">Price: low to high</option>
+              <option value="price-desc">Price: high to low</option>
+              <option value="heel-asc">Heel: lowest first</option>
+            </select>
+          </div>
+        </div>
+        <div id="br-loading" class="loading-state"><div class="spinner"></div><p>Loading the bridal catalogue…</p></div>
+        <div class="br-grid" id="br-grid"></div>
+        <div class="br-empty" id="br-empty" style="display:none;">
+          <p>No pairs match all of those yet — try removing a filter, or message us and we'll source one for you 💍</p>
+          <button type="button" class="btn btn-outline" onclick="brClear()">Clear filters</button>
+        </div>
       </div>
     </div>
+
+    <!-- CUSTOMIZED BRIDAL HEELS (service info — edit here) -->
+    <section class="br-custom" id="custom">
+      <span class="tape tl"></span><span class="tape tr"></span>
+      <div class="br-custom-head">
+        <span class="eyebrow">Anggun Pesona Bridal Concierge</span>
+        <h2>Customized <em>Bridal Heels</em></h2>
+        <p>Can't find “the one” in any catalogue? Let's create it. Share your vision, we'll turn it into a moodboard, and we take care of everything with the artisan brand that makes your pair — so you can enjoy being a bride and walk the aisle in heels that exist nowhere else.</p>
+        <div class="br-custom-proof">✦ <b>1 custom pair</b> made for an Anggun bride in 2026 — yours could be next</div>
+      </div>
+
+      <div class="br-custom-price">
+        <div><span>Consultation</span><b>B$30</b></div>
+        <div><span>Custom heels</span><b>from B$100</b></div>
+        <div><span>Timeline</span><b>~9 weeks</b></div>
+        <div class="free"><span>Delivery</span><b>Free 🚚</b></div>
+      </div>
+
+      <div class="br-custom-grid">
+        <div class="br-cc"><div class="br-cc-ic">✨</div><h4>Your vision, visualised</h4><p>Share your dress, theme and inspiration photos — we turn them into a detailed moodboard, so you can see your dream heels before they're made.</p></div>
+        <div class="br-cc"><div class="br-cc-ic">🕊️</div><h4>Sit back — we handle the maker</h4><p>No chasing suppliers or getting lost in translation. We confirm every detail with the artisan brand, send you progress updates, and check the quality before your pair comes home.</p></div>
+        <div class="br-cc"><div class="br-cc-ic">💎</div><h4>Your materials, your details</h4><p>Choose your fabric, embellishments and heel height — made in your size, to your vision.</p></div>
+      </div>
+
+      <h3 class="br-custom-sub">How it works</h3>
+      <ol class="br-timeline">
+        <li><b>Week 1</b><span>Share your ideas &amp; we finalise your moodboard together</span></li>
+        <li><b>Week 2</b><span>We liaise with the artisan brand for a price estimate</span></li>
+        <li><b>Week 3</b><span>Confirm your design &amp; place your order (50% deposit)</span></li>
+        <li><b>Weeks 4–8</b><span>Your heels are being made</span></li>
+        <li><b>Week 9</b><span>Free delivery to you — try them on, stress-free</span></li>
+      </ol>
+
+      <div class="br-custom-notes">
+        <div>💳 <b>Payment:</b> 50% deposit when you order. The balance is flexible — pay in instalments until or upon delivery.</div>
+        <div>📅 <b>When to contact us:</b> at least 3 months before your wedding, so your heels arrive about a month before the big day — delivered free.</div>
+      </div>
+
+      <div class="br-custom-cta">
+        <a id="br-custom-wa" href="#" target="_blank" class="btn btn-whatsapp">💍 Book a consultation on WhatsApp</a>
+        <a id="bridal-ig" href="#" target="_blank" class="btn btn-instagram">DM us on Instagram</a>
+      </div>
+    </section>
+    <p class="br-credit">Product photos: My Ballerine. Prices are Anggun Pesona pre-order prices in B$; colour and size availability is confirmed when you order.</p>
+  </div>
+
+  <div class="br-modal-back" id="br-modal-back" onclick="closeBrModal()"></div>
+  <div class="br-modal" id="br-modal" role="dialog" aria-modal="true" aria-label="Shoe details">
+    <button type="button" class="br-modal-x" onclick="closeBrModal()" aria-label="Close">✕</button>
+    <div id="br-modal-body"></div>
   </div>
 </div>
 
@@ -82,5 +205,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <script src="/script.js?v=31"></script>
+<script src="/bridal/bridal-data.js?v=2"></script>
+<script src="/bridal/bridal.js?v=4"></script>
 </body>
 </html>
