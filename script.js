@@ -1897,8 +1897,10 @@ document.addEventListener('DOMContentLoaded', () => {
    ============================================================ */
 // Pre-order catalogue photos come from suppliers (not our own shots),
 // so they are left unwatermarked. This flag turns the watermark off
-// for the whole pre-orders page (grid, detail, carousel & lightbox).
-if (/\/preorders/.test(window.location.pathname)) {
+// for all pre-order pages (grid, detail, carousel & lightbox).
+// Uses PAGE_ROUTES, so every pre-order page (/preorders, /bags,
+// /apparels, /sport-series, /raya-2027 …) is covered automatically.
+if (getCurrentPage() === 'preorders') {
   document.body.classList.add('wm-off');
 }
 document.addEventListener('contextmenu', e => {
