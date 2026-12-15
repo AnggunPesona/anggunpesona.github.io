@@ -184,21 +184,21 @@ function getPageParam() {
 
 function setPageUrl(n) {
   const page = getCurrentPage();
-  const basePath = '/' + page;
+  const basePath = page === 'preorders' ? poBasePath() : '/' + page;
   const url = n > 1 ? `${basePath}?page=${n}` : basePath;
   history.pushState({ page: n }, '', url);
 }
 
 function setProductUrl(product, source) {
   const slug = slugify(product.name);
-  const basePath = source === 'preorders' ? '/preorders' : '/instocks';
+  const basePath = source === 'preorders' ? poBasePath() : '/instocks';
   const newUrl = `${basePath}?product=${encodeURIComponent(slug)}`;
   history.pushState({ productSlug: slug, source: source }, '', newUrl);
 }
 
 function clearProductUrl() {
   const page = getCurrentPage();
-  const basePath = page === 'home' ? '/' : '/' + page;
+  const basePath = page === 'home' ? '/' : (page === 'preorders' ? poBasePath() : '/' + page);
   const pageNum = page === 'preorders' ? poCurrentPage : 1;
   const url = (page === 'preorders' && pageNum > 1) ? `${basePath}?page=${pageNum}` : basePath;
   history.pushState({ catalog: true }, '', url);
@@ -249,10 +249,62 @@ const PAGE_TITLES = {
   reviews:   'Reviews & Finds · Anggun Pesona',
 };
 
+/* ── Pre-order collections ───────────────────────────────────────────────────
+   Each sub-page under the Pre-Orders menu reads its OWN tab of the
+   "Pre-Orders Catalogue" sheet but reuses the same catalogue code.
+   gid = the tab's ID (the number after "gid=" in the sheet URL when that tab is open).
+   hideCats    = categories kept off that page (they have their own page now).
+   alsoFromMain = also pull rows from the main tab whose Category includes this tag
+                  (e.g. tag a shoe "Running" and it shows in Pre-Orders AND Sport Series).
+   hideChips   = tags every item on that page shares, so no filter chip / card tag for them.
+   open: false = page is closed: its menu link is hidden and visitors are sent to
+                 /preorders. Flip to true (or delete the line) to launch it. */
+const PO_COLLECTIONS = {
+  '/preorders':    { label: 'Pre-Orders',   gid: CONFIG.PREORDER_SHEET_GID, title: 'Pre-Orders · Anggun Pesona',
+                     hideCats: ['Apparel', 'Sport Chic', 'Bag'] },
+  '/apparels':     { label: 'Apparels',     gid: '2027001', title: 'Apparels · Anggun Pesona' },
+  '/bags':         { label: 'Bags',         gid: '2027004', title: 'Bags · Anggun Pesona',
+                     hideChips: ['Bag'] },
+  '/sport-series': { label: 'Sport Series', gid: '2027002', title: 'Sport Series · Anggun Pesona',
+                     alsoFromMain: 'Running' },
+  '/raya-2027':    { label: 'Raya 2027',    gid: '2027003', title: 'Raya 2027 · Anggun Pesona',
+                     open: false },
+};
+function currentPath() {
+  return window.location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '') || '/';
+}
+function poBasePath()   { return PO_COLLECTIONS[currentPath()] ? currentPath() : '/preorders'; }
+function poCollection() { return PO_COLLECTIONS[poBasePath()]; }
+/* Categories shown as chips/tags for a product on the current page. */
+function visibleCats(p) {
+  const hide = (poCollection().hideChips || []).map(c => c.toLowerCase());
+  return parseCats(p.category).filter(c => !hide.includes(c.toLowerCase()));
+}
+/* Hide menu links to closed collections; send visitors of a closed page to Pre-Orders. */
+function applyClosedCollections() {
+  Object.entries(PO_COLLECTIONS).forEach(([path, col]) => {
+    if (col.open !== false) return;
+    document.querySelectorAll(`.nav-links a[href="${path}"]`).forEach(a => {
+      const li = a.closest('li'); (li || a).remove();
+    });
+  });
+  const here = PO_COLLECTIONS[currentPath()];
+  if (here && here.open === false) { window.location.replace('/preorders'); return true; }
+  return false;
+}
+function pageTitleFor(page) {
+  if (page === 'preorders') return poCollection().title;
+  return PAGE_TITLES[page] || PAGE_TITLES.home;
+}
+
 /* Multi-page: detect current page from URL */
 const PAGE_ROUTES = {
   '/': 'home',
   '/preorders': 'preorders',
+  '/apparels': 'preorders',
+  '/bags': 'preorders',
+  '/sport-series': 'preorders',
+  '/raya-2027': 'preorders',
   '/instocks': 'instocks',
   '/bridal': 'bridal',
   '/reviews': 'reviews',
@@ -292,7 +344,7 @@ function hideDetail(skipUrlUpdate) {
   if (!skipUrlUpdate) clearProductUrl();
   /* Restore page title */
   const page = getCurrentPage();
-  document.title = PAGE_TITLES[page] || PAGE_TITLES.home;
+  document.title = pageTitleFor(page);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -302,14 +354,18 @@ function nav(page) {
 }
 
 function initCurrentPage() {
+  if (applyClosedCollections()) return;
   const page = getCurrentPage();
-  document.title = PAGE_TITLES[page] || PAGE_TITLES.home;
+  document.title = pageTitleFor(page);
 
   /* Set active nav link */
   document.querySelectorAll('.nav-links a').forEach(a => {
     const href = a.getAttribute('href');
     const linkPage = PAGE_ROUTES[href] || '';
-    a.classList.toggle('active', linkPage === page);
+    const isActive = page === 'preorders'
+      ? (href === poBasePath() || href === '/preorders')
+      : linkPage === page;
+    a.classList.toggle('active', isActive);
   });
 
   /* Page-specific init */
@@ -682,8 +738,23 @@ async function loadPreorders() {
   } else {
     $demo.style.display = 'none'; $setup.style.display = 'none';
     try {
-      const rows = await fetchSheet(CONFIG.PREORDER_SHEET_ID, CONFIG.PREORDER_SHEET_GID);
-      poProducts = rows.map(r => ({
+      const col = poCollection();
+      let rows = await fetchSheet(CONFIG.PREORDER_SHEET_ID, col.gid);
+      /* Sport Series etc. can also borrow tagged rows from the main tab. */
+      if (col.alsoFromMain) {
+        try {
+          const mainRows = await fetchSheet(CONFIG.PREORDER_SHEET_ID, CONFIG.PREORDER_SHEET_GID);
+          const tag = col.alsoFromMain.toLowerCase();
+          rows = rows.concat(mainRows.filter(r =>
+            parseCats(r['Category'] || '').some(c => c.toLowerCase() === tag)));
+        } catch (e) { console.warn('Could not borrow rows from main tab:', e); }
+      }
+      if (col.hideCats) {
+        const hide = col.hideCats.map(c => c.toLowerCase());
+        rows = rows.filter(r =>
+          !parseCats(r['Category'] || '').some(c => hide.includes(c.toLowerCase())));
+      }
+      poProducts = rows.filter(r => (r['Product Name'] || r['name'] || '').trim()).map(r => ({
         category: r['Category'] || r['category'] || 'Other',
         name: r['Product Name'] || r['name'] || '',
         brand: r['Brand'] || r['brand'] || '',
@@ -721,10 +792,10 @@ function buildPageNumbers(current, total) {
   return pages;
 }
 
-function togglePoFilter(v) { toggleVal(currentPoFilter, v); poCurrentPage = 1; history.replaceState({}, '', '/preorders'); renderPreorders(); }
-function togglePoBrand(v)  { toggleVal(currentPoBrand, v);  poCurrentPage = 1; history.replaceState({}, '', '/preorders'); renderPreorders(); }
-function togglePoSize(v)   { toggleVal(currentPoSize, v);   poCurrentPage = 1; history.replaceState({}, '', '/preorders'); renderPreorders(); }
-function setPoSort(s)   { currentPoSort   = s; poCurrentPage = 1; history.replaceState({}, '', '/preorders'); renderPreorders(); }
+function togglePoFilter(v) { toggleVal(currentPoFilter, v); poCurrentPage = 1; history.replaceState({}, '', poBasePath()); renderPreorders(); }
+function togglePoBrand(v)  { toggleVal(currentPoBrand, v);  poCurrentPage = 1; history.replaceState({}, '', poBasePath()); renderPreorders(); }
+function togglePoSize(v)   { toggleVal(currentPoSize, v);   poCurrentPage = 1; history.replaceState({}, '', poBasePath()); renderPreorders(); }
+function setPoSort(s)   { currentPoSort   = s; poCurrentPage = 1; history.replaceState({}, '', poBasePath()); renderPreorders(); }
 
 /* Extract a numeric price for sorting. Strips currency prefixes (B$, RM) and
    any non-numeric characters. Returns NaN when no number is present. */
@@ -820,7 +891,7 @@ function renderPoHighlights() {
   $track.innerHTML = items.map(p => {
     const origIndex = poProducts.indexOf(p);
     const price = fmtPrice(p.price);
-    const cat = parseCats(p.category)[0] || '';
+    const cat = visibleCats(p)[0] || '';
     const firstPhoto = (p.photos || p.photo || '').split(',')[0];
     return `
     <div class="po-hl-card" onclick="openProduct(${origIndex}, 'preorders')">
@@ -849,6 +920,14 @@ function renderPreorders() {
   // SPA partial may have been swapped out while async load was in flight.
   if (!$grid || !$catChips) return;
 
+  /* A collection with nothing in it yet (e.g. Raya 2027 before launch) shows
+     only its empty-state message — no search box or filters to play with. */
+  const hasItems = poProducts.length > 0;
+  ['poSearchWrap', 'poFilterBar'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = hasItems ? '' : 'none';
+  });
+
   /* Show the curated sort options only when at least one item qualifies, so the
      dropdown never offers a choice that would change nothing. */
   const setSortOpt = (val, ok) => {
@@ -861,7 +940,7 @@ function renderPreorders() {
   setSortOpt('reviewed', poProducts.some(productHasReviews));
   setSortOpt('sourced',  poProducts.some(hasProductRealLife));
 
-  const sheetCats   = [...new Set(poProducts.flatMap(p => parseCats(p.category)))];
+  const sheetCats   = [...new Set(poProducts.flatMap(p => visibleCats(p)))];
   const orderedCats = [...sheetCats].sort((a, b) => a.localeCompare(b));
   $catChips.innerHTML = buildChips(orderedCats, filter, 'togglePoFilter');
 
@@ -936,7 +1015,7 @@ function renderPreorders() {
       ${showReview ? '<span class="review-badge">★ Reviewed</span>' : ''}
       ${imgOrPlaceholder(firstPhoto)}
       <div class="product-info">
-        <div>${parseCats(p.category).map(c => `<span class="tag tag-cat">${c}</span>`).join('')}</div>
+        <div>${visibleCats(p).map(c => `<span class="tag tag-cat">${c}</span>`).join('')}</div>
         <div class="product-brand">${p.brand}</div>
         <div class="product-name">${p.name}</div>
         <div class="product-footer">
@@ -1116,7 +1195,7 @@ function renderDetail(index, source) {
   document.title = `${p.name} · Anggun Pesona`;
 
   document.querySelector('.detail-back').textContent =
-    `← Back to ${source === 'preorders' ? 'Pre-Orders' : 'In-Stocks'}`;
+    `← Back to ${source === 'preorders' ? poCollection().label : 'In-Stocks'}`;
 
   const $imgPanel  = document.getElementById('detail-image-panel');
   const $infoPanel = document.getElementById('detail-info-panel');

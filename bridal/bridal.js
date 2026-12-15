@@ -12,7 +12,7 @@ const BR_NOTES_TAB     = 'BridalNotes';
 const BR_COLOURS = {
   'Ivory':['#FFFDF2','White & Ivory'], 'White':['#FFFFFF','White & Ivory'], 'Off White':['#FAF5EA','White & Ivory'],
   'Nude':['#E3BFA0','Nude & Brown'], 'Beige':['#D9C2A3','Nude & Brown'], 'Almond':['#C8A27F','Nude & Brown'], 'Espresso':['#4B3226','Nude & Brown'],
-  'Milk Tea':['#C8A687','Nude & Brown'], 'Light Brown':['#A97C57','Nude & Brown'], 'Tanskin':['#C99A74','Nude & Brown'], 'Skintone':['#E0B898','Nude & Brown'], 'Cream':['#F6EBD3','White & Ivory'],
+  'Milk Tea':['#C8A687','Nude & Brown'], 'Taupe':['#9C8A7E','Nude & Brown'], 'Light Brown':['#A97C57','Nude & Brown'], 'Tanskin':['#C99A74','Nude & Brown'], 'Skintone':['#E0B898','Nude & Brown'], 'Cream':['#F6EBD3','White & Ivory'],
   'Nude Pink':['#E8B7A9','Blush & Pink'], 'Dusty Pink':['#D8A1A6','Blush & Pink'], 'Pink':['#F2A4BB','Blush & Pink'], 'Blush':['#F9C5C5','Blush & Pink'],
   'Champagne':['#E9D7B5','Champagne & Rose Gold'], 'Rose Gold':['#E2AE98','Champagne & Rose Gold'], 'Gold':['#C9A96E','Champagne & Rose Gold'],
   'Silver':['#C9CCD1','Silver'], 'Grey':['#9A9A9A','Silver'],
@@ -31,7 +31,7 @@ const BR_THEMES = [
   { name:'Lilac & Lavender',    dots:['#C8B6E2','#9E86C8','#FFFFFF'], pairs:['Lilac','Silver','Ivory','White'] },
   { name:'Gold & Champagne',    dots:['#C9A96E','#E9D7B5','#FFFDF2'], pairs:['Champagne','Rose Gold','Ivory','Nude','Beige'] },
   { name:'Black & Monochrome',  dots:['#1C1C1C','#FFFFFF','#9A9A9A'], pairs:['Black','Silver','White'] },
-  { name:'Earthy & Mocha',      dots:['#4B3226','#C8A27F','#D9C2A3'], pairs:['Espresso','Almond','Beige','Milk Tea','Light Brown','Nude'] },
+  { name:'Earthy & Mocha',      dots:['#4B3226','#C8A27F','#D9C2A3'], pairs:['Espresso','Almond','Beige','Milk Tea','Light Brown','Taupe','Nude'] },
   { name:'Bold & Bright',       dots:['#E8792E','#F2C14E','#6B0F1A'], pairs:['Orange','Maroon','Olive','Nude'] },
 ];
 const BR_LOOKS = ['Clean & Classic','Satin','Lace & Florals','Crystals & Sparkle','Pearls & Beads','Bows & Brooches','Sheer & Mesh','Open Toe'];
