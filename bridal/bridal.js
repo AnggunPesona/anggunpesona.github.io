@@ -51,7 +51,7 @@ const BR_BUDGETS = [
 const BR_SIZES = ['35','36','37','38','39','40','41','42'];
 
 let brStyles = [], brNotes = [];
-const brF = { theme:'', fam:[], look:[], sil:[], heel:[], budget:[], brand:[], size:'', wide:false, sort:'featured' };
+const brF = { q:'', theme:'', fam:[], look:[], sil:[], heel:[], budget:[], brand:[], size:'', wide:false, sort:'featured' };
 
 /* ---------- helpers ---------- */
 const brEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -176,8 +176,17 @@ function brToggle(group, v) {
 }
 function brSetWide(on) { brF.wide = on; renderBrFilters(); renderBridal(); }
 function brSetSort(v) { brF.sort = v; renderBridal(); }
+/* search box: every word must appear in the brand, style name, look, upper, toe, heel or colour */
+function brSetSearch(v) {
+  brF.q = (v || '').trim().toLowerCase();
+  const $x = document.getElementById('br-search-x'); if ($x) $x.style.display = brF.q ? '' : 'none';
+  renderBridal();
+}
+function brClearSearch() { const $i = document.getElementById('br-search'); if ($i) { $i.value = ''; $i.focus(); } brSetSearch(''); }
 function brClear() {
-  Object.assign(brF, { theme:'', fam:[], look:[], sil:[], heel:[], budget:[], brand:[], size:'', wide:false });
+  Object.assign(brF, { q:'', theme:'', fam:[], look:[], sil:[], heel:[], budget:[], brand:[], size:'', wide:false });
+  const $i = document.getElementById('br-search'); if ($i) $i.value = '';
+  const $x = document.getElementById('br-search-x'); if ($x) $x.style.display = 'none';
   renderBrFilters(); renderBridal();
 }
 function brChips(group, values, sel, labelFn) {
@@ -219,7 +228,10 @@ function renderBrFilters() {
 function brMatchingVariants(s) {
   const th = BR_THEMES.find(t => t.name === brF.theme);
   const rank = v => th ? th.pairs.indexOf(v.colour) : 0;
+  const terms = brF.q ? brF.q.split(/\s+/) : [];
+  const base = terms.length ? [s.brand, s.style, s.sil, s.heel, s.toe, s.upper, s.looks.join(' '), s.fit].join(' ').toLowerCase() : '';
   return s.variants.slice().sort((a, b) => rank(a) - rank(b)).filter(v =>
+    (!terms.length || terms.every(t => (base + ' ' + v.colour.toLowerCase() + ' ' + brFamily(v.colour).toLowerCase()).includes(t))) &&
     (!th || th.pairs.includes(v.colour)) &&
     (!brF.fam.length || brF.fam.includes(brFamily(v.colour))) &&
     (!brF.budget.length || (v.price !== null && brF.budget.some(k => BR_BUDGETS.find(b => b.k === k).test(v.price)))));

@@ -237,3 +237,12 @@
 .br-custom-price .free b { color: var(--green-deep); }
 @media (max-width: 860px) { .br-custom-price { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 420px) { .br-custom-price b { font-size: 1.05rem; } }
+
+/* search box (above the toolbar) */
+.br-search { position: relative; margin-bottom: .8rem; }
+.br-search input { width: 100%; padding: .7rem 2.4rem .7rem 2.5rem; border: 1.5px solid var(--pink-soft); border-radius: 30px; font-family: 'DM Sans', sans-serif; font-size: .92rem; color: var(--text); background: #fff; outline: none; -webkit-appearance: none; appearance: none; transition: border-color .2s, box-shadow .2s; }
+.br-search input::-webkit-search-cancel-button { display: none; }
+.br-search input::placeholder { color: var(--text-light); }
+.br-search input:focus { border-color: var(--maroon); box-shadow: 0 0 0 3px rgba(107,15,26,.08); }
+.br-search-ic { position: absolute; left: .95rem; top: 50%; transform: translateY(-50%); font-size: .95rem; opacity: .5; pointer-events: none; }
+.br-search-x { position: absolute; right: .55rem; top: 50%; transform: translateY(-50%); border: 0; background: var(--pink-light, #f8e1e7); color: var(--maroon); width: 1.6rem; height: 1.6rem; border-radius: 50%; font-size: .75rem; cursor: pointer; line-height: 1; }
