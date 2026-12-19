@@ -539,7 +539,7 @@ function ensureReviewsLoaded(cb) {
    "In stock" button automatically when the same product has a
    pair left in the In-Stock sheet (rows marked BOOKED / SOLD are skipped).
    ============================================================ */
-const ARRIVALS_MAX_BATCHES = 12;  // newest batches shown on the Recent Arrivals page
+const ARRIVALS_MAX_BATCHES = 3;   // newest batches shown on the Recent Arrivals page
 const ARRIVALS_MAX_ITEMS = 30;  // cards per batch
 let arrivalsData = [];
 let arrivalPo = [];   // [{name, path, photo}] from the pre-order tabs
