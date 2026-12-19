@@ -498,9 +498,11 @@ async function loadReviewContent() {
     (arr || []).forEach((r, i) => {
       const photos = (r.photo || r.photos || '').trim();
       if (!photos) return;
-      const key = ((r.batch || '').trim() + '|' + (r.arrived || '').trim()).toLowerCase();
+      // One card per batch name (monthly batches); rows without a name group by date.
+      const key = ((r.batch || '').trim() || (r.arrived || '').trim()).toLowerCase();
       let g = batches.find(x => x.key === key);
       if (!g) { g = { key, batch: (r.batch || 'Latest batch').trim(), arrived: r.arrived, order: i, photos: [] }; batches.push(g); }
+      else if (arrivalTime(r.arrived) > arrivalTime(g.arrived)) g.arrived = r.arrived;
       g.photos.push(photos);
     });
     batches.sort((a, b) => (arrivalTime(b.arrived) - arrivalTime(a.arrived)) || (a.order - b.order));
@@ -538,7 +540,7 @@ function ensureReviewsLoaded(cb) {
    pair left in the In-Stock sheet (rows marked BOOKED / SOLD are skipped).
    ============================================================ */
 const ARRIVALS_MAX_BATCHES = 12;  // newest batches shown on the Recent Arrivals page
-const ARRIVALS_MAX_ITEMS   = 10;  // cards per batch
+const ARRIVALS_MAX_ITEMS = 30;  // cards per batch
 let arrivalsData = [];
 let arrivalPo = [];   // [{name, path, photo}] from the pre-order tabs
 let arrivalIs = [];   // [{name, sizes, photo}] in-stock pairs still available
@@ -619,9 +621,11 @@ function renderArrivals() {
   // Group rows into batches, keeping first-seen order, then newest date first.
   const groups = [];
   arrivalsData.forEach((r, i) => {
-    const key = ((r.batch || '').trim() + '|' + (r.arrived || '').trim()).toLowerCase();
+    // Group by batch name (one batch per month); the header shows its latest arrival date.
+    const key = ((r.batch || '').trim() || (r.arrived || '').trim()).toLowerCase();
     let g = groups.find(x => x.key === key);
     if (!g) { g = { key, batch: (r.batch || 'Latest batch').trim(), arrived: (r.arrived || '').trim(), order: i, items: [] }; groups.push(g); }
+    else if (arrivalTime(r.arrived) > arrivalTime(g.arrived)) g.arrived = (r.arrived || '').trim();
     g.items.push(r);
   });
   groups.sort((a, b) => (arrivalTime(b.arrived) - arrivalTime(a.arrived)) || (a.order - b.order));
