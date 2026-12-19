@@ -18,6 +18,8 @@ const CONFIG = {
   REALLIFE_TAB:       'RealLife',
   NEWS_TAB:           'News',
   NEWS_GID:           '1967713786',   // stable ID of the News tab (name-based fetch is unreliable)
+  ARRIVALS_TAB:       'Arrivals',
+  ARRIVALS_GID:       '2027010',      // stable ID of the Arrivals tab (name-based fetch is unreliable)
 
   WHATSAPP: '6737471323',
   WA_MSG_PREORDER: 'Hi Anggun Pesona! I\'d like to pre-order 🛍️',
@@ -398,7 +400,7 @@ function initCurrentPage() {
   if (page === 'reviews')   { renderReviews(); loadReviewContent().then(renderReviews); }
   if (page === 'bridal')    { applyContactLinks(); }
   if (page === 'about')     { applyContactLinks(); initBrandsList(); }
-  if (page === 'home')      { applyContactLinks(); renderFeatured(); loadFeatured().then(renderFeatured); renderNews(); loadNews().then(renderNews); }
+  if (page === 'home')      { applyContactLinks(); renderFeatured(); loadFeatured().then(renderFeatured); renderNews(); loadNews().then(renderNews); loadArrivals().then(renderArrivals); }
 }
 
 function openProductBySlug(slug, source) {
@@ -477,6 +479,27 @@ async function loadReviewContent() {
   if (rev.status === 'fulfilled' && rev.value.length) reviewsData = rev.value;
   if (bri.status === 'fulfilled' && bri.value.length) bridalData  = bri.value;
   if (sou.status === 'fulfilled' && sou.value.length) sourcedData = sou.value;
+  // Arrivals tab rows (with a photo) also appear in "Recently sourced", newest batch
+  // first, so each batch only needs to be typed in once.
+  try {
+    const arr = window.ARRIVALS_PREVIEW_ROWS || (CONFIG.ARRIVALS_GID
+      ? await fetchSheet(CONFIG.CONTENT_SHEET_ID, CONFIG.ARRIVALS_GID)
+      : await fetchSheetByName(CONFIG.CONTENT_SHEET_ID, CONFIG.ARRIVALS_TAB));
+    // One "Recently sourced" card per batch (same style as the Sourced tab): all of
+    // that batch's photos together, captioned with the batch name.
+    const batches = [];
+    (arr || []).forEach((r, i) => {
+      const photos = (r.photo || r.photos || '').trim();
+      if (!photos) return;
+      const key = ((r.batch || '').trim() + '|' + (r.arrived || '').trim()).toLowerCase();
+      let g = batches.find(x => x.key === key);
+      if (!g) { g = { key, batch: (r.batch || 'Latest batch').trim(), arrived: r.arrived, order: i, photos: [] }; batches.push(g); }
+      g.photos.push(photos);
+    });
+    batches.sort((a, b) => (arrivalTime(b.arrived) - arrivalTime(a.arrived)) || (a.order - b.order));
+    const fromArrivals = batches.map(g => ({ photos: g.photos.join(', '), caption: g.batch }));
+    if (fromArrivals.length) sourcedData = fromArrivals.concat(sourcedData);
+  } catch (e) { console.warn('Arrivals → Recently sourced load failed', e); }
   if (rea.status === 'fulfilled' && rea.value.length) reallifeData = rea.value;
   if (rev.status === 'rejected') console.warn('Reviews load failed — using defaults', rev.reason);
   reviewContentLoaded = true;
@@ -488,6 +511,146 @@ function ensureReviewsLoaded(cb) {
   if (reviewContentLoaded) { if (cb) cb(); return; }
   if (!_reviewsLoadPromise) _reviewsLoadPromise = loadReviewContent().catch(() => {});
   _reviewsLoadPromise.then(() => { if (cb) cb(); });
+}
+
+/* ============================================================
+   RECENTLY ARRIVED — home page batch strip
+   Fed by the "Arrivals" tab of the Content sheet. Columns:
+     batch    = batch label, e.g. "December Batch"
+     arrived  = date it landed, e.g. "15 Dec 2026"
+     product  = product name as written in the catalogue sheet
+     photo    = optional Drive link(s) of the arrived pair (falls back to the catalogue photo)
+     caption  = optional short note, e.g. "Sold out in 2 days!"
+     link     = optional — override where "Pre-order" goes
+   Each card links to the product's pre-order page, and shows an
+   "In stock" button automatically when the same product has a
+   pair left in the In-Stock sheet (rows marked BOOKED / SOLD are skipped).
+   ============================================================ */
+const ARRIVALS_MAX_BATCHES = 4;   // newest batches shown on the home page
+const ARRIVALS_MAX_ITEMS   = 10;  // cards per batch
+let arrivalsData = [];
+let arrivalPo = [];   // [{name, path, photo}] from the pre-order tabs
+let arrivalIs = [];   // [{name, sizes, photo}] in-stock pairs still available
+
+async function loadArrivals() {
+  if (window.ARRIVALS_PREVIEW_ROWS) { arrivalsData = window.ARRIVALS_PREVIEW_ROWS; }
+  else if (CONFIG.CONTENT_SHEET_ID) {
+    try {
+      const rows = CONFIG.ARRIVALS_GID
+        ? await fetchSheet(CONFIG.CONTENT_SHEET_ID, CONFIG.ARRIVALS_GID)
+        : await fetchSheetByName(CONFIG.CONTENT_SHEET_ID, CONFIG.ARRIVALS_TAB);
+      arrivalsData = (rows || []).filter(r => (r.product || '').trim());
+    } catch (e) { console.warn('Arrivals load failed', e); arrivalsData = []; }
+  }
+  if (!arrivalsData.length) return;
+
+  // Look up the catalogues so each card can link to its pre-order / in-stock page.
+  const firstPhoto = r => (r['Photo URL'] || r['Photos'] || '').split(',')[0].trim();
+  const nameOf = r => (r['Product Name'] || r['name'] || '').trim();
+  const poTabs = [
+    ['/bags', '2027004'], ['/apparels', '2027001'], ['/sport-series', '2027002'],
+    ['/preorders', CONFIG.PREORDER_SHEET_GID],
+  ];
+  const poRes = await Promise.allSettled(poTabs.map(([, gid]) => fetchSheet(CONFIG.PREORDER_SHEET_ID, gid)));
+  arrivalPo = [];
+  poRes.forEach((res, i) => {
+    if (res.status !== 'fulfilled') return;
+    res.value.forEach(r => { const n = nameOf(r); if (n) arrivalPo.push({ name: n, path: poTabs[i][0], photo: firstPhoto(r) }); });
+  });
+  try {
+    const rows = await fetchSheet(CONFIG.INSTOCK_SHEET_ID, CONFIG.INSTOCK_SHEET_GID);
+    arrivalIs = rows.map(r => ({ name: nameOf(r), sizes: (r['Sizes'] || '').trim(), photo: firstPhoto(r) }))
+      .filter(p => p.name && !/\b(booked|sold)\b/i.test(p.name));
+  } catch (e) { console.warn('Arrivals: in-stock lookup failed', e); arrivalIs = []; }
+}
+
+/* Find a catalogue product for an arrival row: exact name first, then loose contains. */
+function arrivalMatch(list, product) {
+  const tag = normStr(product);
+  if (tag.length < 3) return null;
+  return list.find(p => normStr(p.name) === tag)
+      || list.find(p => { const n = normStr(p.name); return n.length >= 3 && (n.includes(tag) || tag.includes(n)); })
+      || null;
+}
+
+/* "Brown: 35 | Cream: 38" or "38, 39" → "35, 38" style short size text. */
+function arrivalSizes(raw) {
+  if (!raw) return '';
+  const sizes = raw.split('|').map(s => s.includes(':') ? s.split(':')[1] : s)
+    .join(',').split(',').map(s => s.trim()).filter(Boolean);
+  const uniq = [...new Set(sizes)];
+  if (!uniq.length) return '';
+  return (uniq.length > 3 ? uniq.slice(0, 3).join(', ') + '…' : uniq.join(', '));
+}
+
+/* Make a date like "15 Dec 2026" / "2026-12-15" / "15/12/2026" sortable (0 if unknown). */
+function arrivalTime(s) {
+  s = String(s || '').trim();
+  let m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);   // day-first
+  if (m) return new Date(+(m[3].length === 2 ? '20' + m[3] : m[3]), +m[2] - 1, +m[1]).getTime();
+  const t = Date.parse(s);
+  if (!isNaN(t)) return t;
+  const t2 = Date.parse(s + ' ' + new Date().getFullYear());   // "15 Dec" without a year
+  return isNaN(t2) ? 0 : t2;
+}
+
+function renderArrivals() {
+  const sec  = document.getElementById('arrivals');
+  const wrap = document.getElementById('arrivals-batches');
+  if (!sec || !wrap) return;
+  if (!arrivalsData.length) { sec.style.display = 'none'; return; }
+
+  const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  // Group rows into batches, keeping first-seen order, then newest date first.
+  const groups = [];
+  arrivalsData.forEach((r, i) => {
+    const key = ((r.batch || '').trim() + '|' + (r.arrived || '').trim()).toLowerCase();
+    let g = groups.find(x => x.key === key);
+    if (!g) { g = { key, batch: (r.batch || 'Latest batch').trim(), arrived: (r.arrived || '').trim(), order: i, items: [] }; groups.push(g); }
+    g.items.push(r);
+  });
+  groups.sort((a, b) => (arrivalTime(b.arrived) - arrivalTime(a.arrived)) || (a.order - b.order));
+
+  wrap.innerHTML = groups.slice(0, ARRIVALS_MAX_BATCHES).map((g, gi) => {
+    const cards = g.items.slice(0, ARRIVALS_MAX_ITEMS).map(r => {
+      const po = arrivalMatch(arrivalPo, r.product);
+      const is = arrivalMatch(arrivalIs, r.product);
+      const name = (po && po.name) || (is && is.name) || r.product.trim();
+      const poHref = (r.link || '').trim()
+        || (po ? `${po.path}?product=${encodeURIComponent(slugify(po.name))}` : '/preorders');
+      const isHref = is ? `/instocks?product=${encodeURIComponent(slugify(is.name))}` : '';
+      // Real-life photo(s) from the sheet; falls back to the catalogue photo if left blank.
+      let photos = (r.photo || r.photos || '').split(',').map(x => driveUrl(x.trim())).filter(Boolean);
+      if (!photos.length) { const f = driveUrl((po && po.photo) || (is && is.photo) || ''); if (f) photos = [f]; }
+      const photosJson = JSON.stringify(photos).replace(/'/g, '&apos;').replace(/"/g, '&quot;');
+      const sizes = is ? arrivalSizes(is.sizes) : '';
+      return `<div class="arr-card">
+        <div class="arr-photo"${photos.length ? ` onclick="openCarouselFromBadge('${photosJson}', 0)" role="button" aria-label="View photos of ${esc(name)}"` : ''}>
+          <span class="arr-ph">👠</span>
+          ${photos.length ? `<span class="wm-box"><img src="${esc(photos[0])}" alt="${esc(name)}" loading="lazy" onerror="this.parentNode.remove()"></span>` : ''}
+          ${photos.length > 1 ? `<span class="arr-count">1/${photos.length}</span>` : ''}
+          ${is ? `<span class="arr-stock">In stock${sizes ? ' · ' + esc(sizes) : ''}</span>` : ''}
+        </div>
+        <div class="arr-body">
+          <h4 class="arr-name">${esc(name)}</h4>
+          ${r.caption ? `<p class="arr-cap">${esc(r.caption)}</p>` : ''}
+          <div class="arr-ctas">
+            <a class="arr-btn arr-btn-po" href="${esc(poHref)}">Pre-order</a>
+            ${is ? `<a class="arr-btn arr-btn-is" href="${esc(isHref)}">Shop in-stock</a>` : ''}
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="arr-batch">
+      <div class="arr-batch-head">
+        <h3 class="arr-batch-name">${gi === 0 ? '<span class="arr-dot"></span>' : ''}${esc(g.batch)}</h3>
+        ${g.arrived ? `<span class="arr-batch-date">${esc(g.arrived)}</span>` : ''}
+      </div>
+      <div class="arr-grid">${cards}</div>
+    </div>`;
+  }).join('');
+  sec.style.display = '';
 }
 
 /* Render the home "favourites" trio. */
@@ -1513,11 +1676,14 @@ function renderProductReviews(p) {
   sec.className = 'product-reviews';
   sec.innerHTML = `
     <div class="product-reviews-inner">
-      <div style="text-align:center"><span class="eyebrow">Real reviews</span></div>
-      <h2 class="section-title" style="margin-top:0.5rem;">What our <em>angguns</em> say about this pair</h2>
-      <p class="section-sub">${n} ${n === 1 ? 'review' : 'reviews'} from customers who bought the ${safeName}</p>
+      <div class="pr-head">
+        <div class="pr-head-txt">
+          <span class="pr-eyebrow">Real reviews</span>
+          <h3 class="pr-title">What our <em>angguns</em> say</h3>
+        </div>
+        <div class="pr-meta">${n} ${n === 1 ? 'review' : 'reviews'} · <a href="/reviews" class="pr-more-link">See all reviews →</a></div>
+      </div>
       <div class="reviews-grid">${cards}</div>
-      <div class="pr-more"><a href="/reviews" class="pr-more-link">See all reviews →</a></div>
     </div>`;
   body.appendChild(sec);
 }
@@ -1546,9 +1712,13 @@ function renderProductRealLife(p) {
   sec.className = 'product-reviews product-reallife';
   sec.innerHTML = `
     <div class="product-reviews-inner">
-      <div style="text-align:center"><span class="eyebrow">How it looks like</span></div>
-      <h2 class="section-title" style="margin-top:0.5rem;">The <em>${safeName}</em> in real life</h2>
-      <p class="section-sub">the actual pairs we’ve sourced for our angguns</p>
+      <div class="pr-head">
+        <div class="pr-head-txt">
+          <span class="pr-eyebrow">How it looks like</span>
+          <h3 class="pr-title">The <em>${safeName}</em> in real life</h3>
+        </div>
+        <div class="pr-meta">the actual pairs we’ve sourced for our angguns</div>
+      </div>
       <div class="reviews-grid">${cards}</div>
     </div>`;
   body.appendChild(sec);

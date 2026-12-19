@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Italianno&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@300;400;500;600;700&family=Dancing+Script:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=31">
+  <link rel="stylesheet" href="/styles.css?v=34">
 </head>
 <body>
 
@@ -117,6 +117,16 @@
     <div class="gallery-row" id="featured-grid"></div>
   </section>
 
+  <!-- Recently Arrived — filled by renderArrivals() from the Arrivals sheet tab -->
+  <section class="arrivals" id="arrivals" style="display:none;">
+    <div class="arrivals-head">
+      <span class="eyebrow">Fresh off the batch</span>
+      <h2 class="section-title">Recently <em>arrived</em></h2>
+      <p class="section-sub">Fresh pairs that just reached our angguns from our latest pre-order batches. Love what you see? Join the next batch, or shop the pairs available in stock.</p>
+    </div>
+    <div class="arrivals-batches" id="arrivals-batches"></div>
+  </section>
+
   <!-- What we offer -->
   <section class="section" style="background: var(--off-white);">
     <div style="text-align:center;"><span class="eyebrow">What we offer</span></div>
@@ -207,9 +217,22 @@
   <p class="footer-copy">© 2024 Anggun Pesona · made with love for our dearest angguns 💕</p>
 </footer>
 
+<!-- Photo viewer (used by the Recently Arrived cards) -->
+<div class="carousel-modal" id="carousel-modal">
+  <button class="carousel-close" onclick="closeCarousel()">✕</button>
+  <div class="carousel-container">
+    <button class="carousel-nav carousel-prev" onclick="carouselPrev()">←</button>
+    <div class="carousel-viewer">
+      <img class="carousel-img" id="carousel-img" src="" alt="">
+    </div>
+    <button class="carousel-nav carousel-next" onclick="carouselNext()">→</button>
+  </div>
+  <div class="carousel-counter"><span id="carousel-counter-text"></span></div>
+</div>
+
 <button id="scrollTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Scroll to top">↑</button>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<script src="/script.js?v=34"></script>
+<script src="/script.js?v=36"></script>
 </body>
 </html>
