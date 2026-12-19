@@ -629,8 +629,10 @@ function renderArrivals() {
   wrap.innerHTML = groups.slice(0, ARRIVALS_MAX_BATCHES).map((g, gi) => {
     const cards = g.items.slice(0, ARRIVALS_MAX_ITEMS).map(r => {
       const po = arrivalMatch(arrivalPo, r.product);
-      const is = arrivalMatch(arrivalIs, r.product);
-      const name = (po && po.name) || (is && is.name) || r.product.trim();
+      // instock column: another in-stock product name (e.g. same style, other colours), or "no" to hide.
+      const isKey = (r.instock || '').trim();
+      const is = /^(no|none|-)$/i.test(isKey) ? null : arrivalMatch(arrivalIs, isKey || r.product);
+      const name = (po && po.name) || (is && !isKey && is.name) || r.product.trim();
       // Upon-request finds (not in the catalogue, or link = "whatsapp") have no price on the
       // site, so the button opens a WhatsApp chat about that pair instead.
       const linkVal = (r.link || '').trim();
@@ -649,7 +651,7 @@ function renderArrivals() {
           <span class="arr-ph">👠</span>
           ${photos.length ? `<span class="wm-box"><img src="${esc(photos[0])}" alt="${esc(name)}" loading="lazy" onerror="this.parentNode.remove()"></span>` : ''}
           ${photos.length > 1 ? `<span class="arr-count">1/${photos.length}</span>` : ''}
-          ${is ? `<span class="arr-stock">In stock${sizes ? ' · ' + esc(sizes) : ''}</span>` : ''}
+          ${is ? `<span class="arr-stock">${isKey ? 'Other colours' : 'In stock' + (sizes ? ' · ' + esc(sizes) : '')}</span>` : ''}
         </div>
         <div class="arr-body">
           <h4 class="arr-name">${esc(name)}</h4>
