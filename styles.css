@@ -4183,3 +4183,11 @@
       .arr-batch-head { position: relative; padding-right: 3.6rem; }
       .arr-justin { position: absolute; right: 0; top: -1.6rem; margin: 0; }
     }
+
+/* Home hero: Recent Arrivals shortcut */
+.hero-arrivals{display:inline-flex;align-items:center;gap:.6rem;margin-top:1.4rem;padding:.45rem 1.1rem .45rem .45rem;border-radius:999px;background:var(--green-pale);border:1.5px dashed #9CC3AC;color:var(--maroon);font-family:'DM Sans',sans-serif;font-size:.9rem;font-weight:600;text-decoration:none;transition:transform .15s ease,box-shadow .15s ease;}
+.hero-arrivals:hover{transform:translateY(-2px);box-shadow:0 4px 0 #9CC3AC;}
+.hero-arrivals .ha-tag{background:var(--maroon);color:#fff;font-family:'Caveat',cursive;font-size:1.05rem;font-weight:700;line-height:1;padding:.3rem .7rem;border-radius:999px;transform:rotate(-4deg);}
+.hero-arrivals .ha-arrow{transition:transform .15s ease;}
+.hero-arrivals:hover .ha-arrow{transform:translateX(3px);}
+@media (max-width:600px){.hero-arrivals{font-size:.82rem;margin-top:1.1rem;}}
