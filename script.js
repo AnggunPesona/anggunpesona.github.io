@@ -18,7 +18,6 @@ const CONFIG = {
   REVIEWS_TAB:        'Reviews',
   BRIDAL_TAB:         'BridalReviews',
   SOURCED_TAB:        'Sourced',
-  REALLIFE_TAB:       'RealLife',
   NEWS_TAB:           'News',
   NEWS_GID:           '1967713786',   // stable ID of the News tab (name-based fetch is unreliable)
   ARRIVALS_TAB:       'Arrivals',
@@ -480,8 +479,9 @@ async function loadReviewContent() {
     const rows = await fetchSheetByName(CONFIG.CONTENT_SHEET_ID, tab);
     return (rows || []).filter(r => (r.photos || r.photo || r.url || '').trim());
   };
-  const [rev, bri, sou, rea] = await Promise.allSettled([
-    grab(CONFIG.REVIEWS_TAB), grab(CONFIG.BRIDAL_TAB), grab(CONFIG.SOURCED_TAB), grab(CONFIG.REALLIFE_TAB)
+  // Real-life photos come from the Arrivals tab (no separate RealLife tab any more).
+  const [rev, bri, sou] = await Promise.allSettled([
+    grab(CONFIG.REVIEWS_TAB), grab(CONFIG.BRIDAL_TAB), grab(CONFIG.SOURCED_TAB)
   ]);
   if (rev.status === 'fulfilled' && rev.value.length) reviewsData = rev.value;
   if (bri.status === 'fulfilled' && bri.value.length) bridalData  = bri.value;
@@ -512,7 +512,6 @@ async function loadReviewContent() {
       .map(r => ({ product: r.product.trim(), photos: r.photo || r.photos, caption: (r.batch || '').trim() }));
     if (rl.length) reallifeData = rl.concat(reallifeData === REALLIFE_PHOTOS ? [] : reallifeData);
   } catch (e) { console.warn('Arrivals → Recently sourced load failed', e); }
-  if (rea.status === 'fulfilled' && rea.value.length) reallifeData = rea.value;
   if (rev.status === 'rejected') console.warn('Reviews load failed — using defaults', rev.reason);
   reviewContentLoaded = true;
 }
