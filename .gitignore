@@ -11,3 +11,6 @@ admin.html
 
 # Generated preview, not part of the site
 _setup/instock-preview.html
+
+# Claude previews and mockups, not part of the site
+Claude outputs/

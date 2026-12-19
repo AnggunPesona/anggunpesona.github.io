@@ -2,10 +2,13 @@
    ⚙️  CONFIG
    ============================================================ */
 const CONFIG = {
-  PREORDER_SHEET_ID:  '1cVy0tjGz6uoh5lis0Bqe7-GZ2Zv7UU1Kygtk0mJo53I',
-  PREORDER_SHEET_GID: '0',
-  INSTOCK_SHEET_ID:   '1DCvNBnImX3Aktwdc32f9LzHhWuffcYTSLhj9d05XFT0',
-  INSTOCK_SHEET_GID:  '0',
+  // ONE sheet runs the whole site: "Anggun Pesona Site Content".
+  // Pre-Orders tab = every pre-order product; its "Page" column decides which
+  // page(s) it shows on (Footwear, Bags, Apparels, Sport Series, Raya 2027).
+  PREORDER_SHEET_ID:  '1pegGwEjddFshFg9MoV51r2PfLwa3Ls76YUv_vEUakLA',
+  PREORDER_SHEET_GID: '153286806',    // Pre-Orders tab
+  INSTOCK_SHEET_ID:   '1pegGwEjddFshFg9MoV51r2PfLwa3Ls76YUv_vEUakLA',
+  INSTOCK_SHEET_GID:  '1119594097',   // In-Stock tab
 
   // Site Content sheet — powers the home "favourites" trio + all Reviews.
   // Paste the ID of your "Anggun Pesona — Site Content" Google Sheet below.
@@ -253,26 +256,27 @@ const PAGE_TITLES = {
 };
 
 /* ── Pre-order collections ───────────────────────────────────────────────────
-   Each sub-page under the Pre-Orders menu reads its OWN tab of the
-   "Pre-Orders Catalogue" sheet but reuses the same catalogue code.
-   gid = the tab's ID (the number after "gid=" in the sheet URL when that tab is open).
-   hideCats    = categories kept off that page (they have their own page now).
-   alsoFromMain = also pull rows from the main tab whose Category includes this tag
-                  (e.g. tag a shoe "Running" and it shows in Pre-Orders AND Sport Series).
+   Every sub-page under the Pre-Orders menu reads the ONE "Pre-Orders" tab and
+   shows the rows whose "Page" column names it.
+   page = the word to type in the Page column. A row can name several pages,
+          separated by commas (e.g. "Footwear, Sport Series"). A blank Page = Footwear.
    hideChips   = tags every item on that page shares, so no filter chip / card tag for them.
    open: false = page is closed: its menu link is hidden and visitors are sent to
                  /preorders. Flip to true (or delete the line) to launch it. */
 const PO_COLLECTIONS = {
-  '/preorders':    { label: 'Pre-Orders',   gid: CONFIG.PREORDER_SHEET_GID, title: 'Pre-Orders · Anggun Pesona',
-                     hideCats: ['Apparel', 'Sport Chic', 'Bag'] },
-  '/apparels':     { label: 'Apparels',     gid: '2027001', title: 'Apparels · Anggun Pesona' },
-  '/bags':         { label: 'Bags',         gid: '2027004', title: 'Bags · Anggun Pesona',
+  '/preorders':    { label: 'Pre-Orders',   page: 'Footwear',     title: 'Pre-Orders · Anggun Pesona' },
+  '/apparels':     { label: 'Apparels',     page: 'Apparels',     title: 'Apparels · Anggun Pesona' },
+  '/bags':         { label: 'Bags',         page: 'Bags',         title: 'Bags · Anggun Pesona',
                      hideChips: ['Bag'] },
-  '/sport-series': { label: 'Sport Series', gid: '2027002', title: 'Sport Series · Anggun Pesona',
-                     alsoFromMain: 'Running' },
-  '/raya-2027':    { label: 'Raya 2027',    gid: '2027003', title: 'Raya 2027 · Anggun Pesona',
+  '/sport-series': { label: 'Sport Series', page: 'Sport Series', title: 'Sport Series · Anggun Pesona' },
+  '/raya-2027':    { label: 'Raya 2027',    page: 'Raya 2027',    title: 'Raya 2027 · Anggun Pesona',
                      open: false },
 };
+/* Pages a Pre-Orders row belongs to, from its "Page" column (blank = Footwear). */
+function rowPages(r) {
+  const v = (r['Page'] || r['page'] || '').trim();
+  return (v ? v.split(',') : ['Footwear']).map(x => x.trim().toLowerCase()).filter(Boolean);
+}
 function currentPath() {
   return window.location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '') || '/';
 }
@@ -555,16 +559,17 @@ async function loadArrivals() {
   // Look up the catalogues so each card can link to its pre-order / in-stock page.
   const firstPhoto = r => (r['Photo URL'] || r['Photos'] || '').split(',')[0].trim();
   const nameOf = r => (r['Product Name'] || r['name'] || '').trim();
-  const poTabs = [
-    ['/bags', '2027004'], ['/apparels', '2027001'], ['/sport-series', '2027002'],
-    ['/preorders', CONFIG.PREORDER_SHEET_GID],
-  ];
-  const poRes = await Promise.allSettled(poTabs.map(([, gid]) => fetchSheet(CONFIG.PREORDER_SHEET_ID, gid)));
+  // One Pre-Orders tab; each product links to the first page its Page column names.
   arrivalPo = [];
-  poRes.forEach((res, i) => {
-    if (res.status !== 'fulfilled') return;
-    res.value.forEach(r => { const n = nameOf(r); if (n) arrivalPo.push({ name: n, path: poTabs[i][0], photo: firstPhoto(r) }); });
-  });
+  try {
+    const poRows = await fetchSheet(CONFIG.PREORDER_SHEET_ID, CONFIG.PREORDER_SHEET_GID);
+    const pathFor = r => {
+      const pages = rowPages(r);
+      const hit = Object.entries(PO_COLLECTIONS).find(([, c]) => c.open !== false && pages.includes(c.page.toLowerCase()));
+      return hit ? hit[0] : '/preorders';
+    };
+    poRows.forEach(r => { const n = nameOf(r); if (n) arrivalPo.push({ name: n, path: pathFor(r), photo: firstPhoto(r) }); });
+  } catch (e) { console.warn('Arrivals: pre-order lookup failed', e); }
   try {
     const rows = await fetchSheet(CONFIG.INSTOCK_SHEET_ID, CONFIG.INSTOCK_SHEET_GID);
     arrivalIs = rows.map(r => ({ name: nameOf(r), sizes: (r['Sizes'] || '').trim(), photo: firstPhoto(r) }))
@@ -920,21 +925,9 @@ async function loadPreorders() {
     $demo.style.display = 'none'; $setup.style.display = 'none';
     try {
       const col = poCollection();
-      let rows = await fetchSheet(CONFIG.PREORDER_SHEET_ID, col.gid);
-      /* Sport Series etc. can also borrow tagged rows from the main tab. */
-      if (col.alsoFromMain) {
-        try {
-          const mainRows = await fetchSheet(CONFIG.PREORDER_SHEET_ID, CONFIG.PREORDER_SHEET_GID);
-          const tag = col.alsoFromMain.toLowerCase();
-          rows = rows.concat(mainRows.filter(r =>
-            parseCats(r['Category'] || '').some(c => c.toLowerCase() === tag)));
-        } catch (e) { console.warn('Could not borrow rows from main tab:', e); }
-      }
-      if (col.hideCats) {
-        const hide = col.hideCats.map(c => c.toLowerCase());
-        rows = rows.filter(r =>
-          !parseCats(r['Category'] || '').some(c => hide.includes(c.toLowerCase())));
-      }
+      const allRows = await fetchSheet(CONFIG.PREORDER_SHEET_ID, CONFIG.PREORDER_SHEET_GID);
+      const want = col.page.toLowerCase();
+      const rows = allRows.filter(r => rowPages(r).includes(want));
       poProducts = rows.filter(r => (r['Product Name'] || r['name'] || '').trim()).map(r => ({
         category: r['Category'] || r['category'] || 'Other',
         name: r['Product Name'] || r['name'] || '',
