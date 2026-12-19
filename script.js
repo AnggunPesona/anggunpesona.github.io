@@ -501,12 +501,14 @@ async function loadReviewContent() {
       // One card per batch name (monthly batches); rows without a name group by date.
       const key = ((r.batch || '').trim() || (r.arrived || '').trim()).toLowerCase();
       let g = batches.find(x => x.key === key);
-      if (!g) { g = { key, batch: (r.batch || 'Latest batch').trim(), arrived: r.arrived, order: i, photos: [] }; batches.push(g); }
+      if (!g) { g = { key, batch: (r.batch || 'Latest batch').trim(), arrived: r.arrived, order: i, photos: [], covers: 0 }; batches.push(g); }
       else if (arrivalTime(r.arrived) > arrivalTime(g.arrived)) g.arrived = r.arrived;
-      g.photos.push(photos);
+      // A row with a photo but no product is a group photo of the batch: it leads the card.
+      if (!(r.product || '').trim()) g.photos.splice(g.covers++, 0, photos); else g.photos.push(photos);
     });
     batches.sort((a, b) => (arrivalTime(b.arrived) - arrivalTime(a.arrived)) || (a.order - b.order));
-    const fromArrivals = batches.map(g => ({ photos: g.photos.join(', '), caption: g.batch }));
+    // If a batch has group photo(s), show only those; otherwise its single-pair photos.
+    const fromArrivals = batches.map(g => ({ photos: (g.covers ? g.photos.slice(0, g.covers) : g.photos).join(', '), caption: g.batch }));
     if (fromArrivals.length) sourcedData = fromArrivals.concat(sourcedData);
     // Each arrived pair with a photo also counts as a real-life photo of that product,
     // so it shows on its pre-order card and in the "in real life" section.
@@ -546,7 +548,7 @@ let arrivalPo = [];   // [{name, path, photo}] from the pre-order tabs
 let arrivalIs = [];   // [{name, sizes, photo}] in-stock pairs still available
 
 async function loadArrivals() {
-  if (window.ARRIVALS_PREVIEW_ROWS) { arrivalsData = window.ARRIVALS_PREVIEW_ROWS; }
+  if (window.ARRIVALS_PREVIEW_ROWS) { arrivalsData = window.ARRIVALS_PREVIEW_ROWS.filter(r => (r.product || '').trim()); }
   else if (CONFIG.CONTENT_SHEET_ID) {
     try {
       const rows = CONFIG.ARRIVALS_GID
