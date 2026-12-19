@@ -627,8 +627,13 @@ function renderArrivals() {
       const po = arrivalMatch(arrivalPo, r.product);
       const is = arrivalMatch(arrivalIs, r.product);
       const name = (po && po.name) || (is && is.name) || r.product.trim();
-      const poHref = (r.link || '').trim()
-        || (po ? `${po.path}?product=${encodeURIComponent(slugify(po.name))}` : '/preorders');
+      // Upon-request finds (not in the catalogue, or link = "whatsapp") have no price on the
+      // site, so the button opens a WhatsApp chat about that pair instead.
+      const linkVal = (r.link || '').trim();
+      const viaWa = /^whats?app$/i.test(linkVal) || (!linkVal && !po);
+      const waMsg = `Hi Anggun Pesona! I'm interested in the ${name}${g.batch ? ' from your ' + g.batch : ''} 💕`;
+      const poHref = viaWa ? `https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent(waMsg)}`
+        : (linkVal || `${po.path}?product=${encodeURIComponent(slugify(po.name))}`);
       const isHref = is ? `/instocks?product=${encodeURIComponent(slugify(is.name))}` : '';
       // Real-life photo(s) from the sheet; falls back to the catalogue photo if left blank.
       let photos = (r.photo || r.photos || '').split(',').map(x => driveUrl(x.trim())).filter(Boolean);
@@ -646,7 +651,9 @@ function renderArrivals() {
           <h4 class="arr-name">${esc(name)}</h4>
           ${r.caption ? `<p class="arr-cap">${esc(r.caption)}</p>` : ''}
           <div class="arr-ctas">
-            <a class="arr-btn arr-btn-po" href="${esc(poHref)}">Pre-order</a>
+            ${viaWa
+              ? `<a class="arr-btn arr-btn-wa" href="${esc(poHref)}" target="_blank" rel="noopener">Pre-order via WhatsApp</a>`
+              : `<a class="arr-btn arr-btn-po" href="${esc(poHref)}">Pre-order</a>`}
             ${is ? `<a class="arr-btn arr-btn-is" href="${esc(isHref)}">Shop in-stock</a>` : ''}
           </div>
         </div>

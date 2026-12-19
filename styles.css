@@ -4173,3 +4173,13 @@
 
     /* hero scallop sits straight on the sage stripes */
     #page-arrivals .page-hero::after { background-color: var(--green-pale); }
+
+    /* Upon-request finds: pre-order goes to WhatsApp */
+    .arr-btn-wa { color: #fff; background: #25D366; border: 1.5px solid #25D366; }
+    .arr-btn-wa:hover { background: #1DA851; border-color: #1DA851; }
+    .arr-batch-head { flex-wrap: wrap; row-gap: 0.35rem; }
+    .arr-batch-name, .arr-batch-date { white-space: nowrap; }
+    @media (max-width: 768px) {
+      .arr-batch-head { position: relative; padding-right: 3.6rem; }
+      .arr-justin { position: absolute; right: 0; top: -1.6rem; margin: 0; }
+    }
