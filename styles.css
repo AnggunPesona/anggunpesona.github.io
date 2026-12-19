@@ -4093,3 +4093,83 @@
       }
       .product-reviews .reviews-grid .review-card { width: auto; }
     }
+
+    /* ---- Recently arrived: whimsy touches (kept tidy) ---- */
+    .arrivals-batches { position: relative; }
+    .arr-batch { position: relative; }
+    .arr-batch::before {          /* washi tape on each panel */
+      content: ''; position: absolute; top: -11px; left: 50%;
+      width: 96px; height: 22px; transform: translateX(-50%) rotate(-3deg);
+      background: rgba(242,164,187,0.6); box-shadow: 0 2px 4px rgba(107,15,26,0.08);
+    }
+    .arr-batch:nth-child(even)::before { background: rgba(201,169,110,0.45); transform: translateX(-50%) rotate(2.5deg); }
+    .arr-batch-name { position: relative; }
+    .arr-batch-name::after {      /* hand-drawn squiggle under the batch name */
+      content: ''; position: absolute; left: 0; right: 0; bottom: -7px; height: 8px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 8' preserveAspectRatio='none'%3E%3Cpath d='M2 5 Q 12 1 22 5 T 42 5 T 62 5 T 82 5 T 102 5 T 118 4' fill='none' stroke='%23F2A4BB' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
+    }
+    .arr-batch-date {
+      font-family: 'Dancing Script', cursive; font-size: 1.15rem; letter-spacing: 0; text-transform: none;
+      color: var(--text-mid); font-weight: 600;
+    }
+    .arr-justin {                 /* round sticker on the newest batch */
+      margin-left: auto; align-self: center;
+      width: 62px; height: 62px; border-radius: 50%;
+      background: var(--maroon); color: var(--cream);
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      font-family: 'Dancing Script', cursive; font-size: 1.05rem; font-weight: 700; line-height: 1;
+      transform: rotate(10deg); box-shadow: 0 3px 0 var(--maroon-deep), 0 6px 14px rgba(107,15,26,0.2);
+      border: 2px dashed rgba(253,246,227,0.6); outline: 3px solid var(--maroon); outline-offset: -1px;
+      margin-top: -1.2rem; margin-bottom: -0.6rem;
+    }
+    .arr-card { position: relative; }
+    .arr-stock::before { content: '✦ '; }
+    .arrivals-head { position: relative; }
+    @media (max-width: 768px) {
+      .arr-justin { width: 50px; height: 50px; font-size: 0.85rem; margin-top: -1.4rem; }
+      .arr-batch-date { font-size: 1rem; }
+    }
+
+    /* ---- Pre-order card: taped polaroid of our real-life photo ---- */
+    .product-card { position: relative; }
+    .rl-inset {
+      position: absolute; top: 1.3rem; right: 0.9rem; z-index: 4;
+      width: 31%; max-width: 92px; background: #fff; padding: 4px 4px 3px;
+      box-shadow: 0 4px 12px rgba(107,15,26,0.22); transform: rotate(5deg);
+      cursor: zoom-in; transition: transform 0.25s;
+    }
+    .rl-inset:hover { transform: rotate(0deg) scale(1.06); }
+    .rl-inset::before {
+      content: ''; position: absolute; top: -7px; left: 50%; width: 34px; height: 12px;
+      transform: translateX(-50%) rotate(-6deg); background: rgba(242,164,187,0.75); z-index: 2;
+    }
+    .rl-inset .wm-box { aspect-ratio: 1/1; overflow: hidden; }
+    .rl-inset img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .rl-label {
+      display: block; text-align: center; font-family: 'Dancing Script', cursive; font-weight: 700;
+      font-size: 0.72rem; color: var(--maroon); line-height: 1.2; padding-top: 2px; white-space: nowrap;
+    }
+    /* our photo, so it gets the watermark even on the (unmarked) pre-order pages */
+    body.wm-off .rl-inset .wm-box::after, .rl-inset .wm-box::after {
+      content: 'Anggun Pesona' !important; position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%) rotate(-18deg);
+      font-family: 'Playfair Display', serif; font-style: italic; font-size: 0.5rem !important; white-space: nowrap;
+      color: rgba(255,255,255,0.5); text-shadow: 0 1px 2px rgba(0,0,0,0.35); pointer-events: none; z-index: 3;
+    }
+    @media (max-width: 768px) {
+      .rl-inset { top: 1rem; right: 0.5rem; width: 34%; padding: 3px 3px 2px; }
+      .rl-label { font-size: 0.62rem; }
+    }
+
+    /* ---- Recently Arrived as its own page ---- */
+    .arrivals-page { padding-top: 3.25rem; min-height: 50vh; }
+    .arrivals-page::before { display: none; }
+    .arrivals-intro {
+      text-align: center; font-family: 'Cormorant Garamond', serif; font-style: italic;
+      font-size: 1.15rem; color: var(--text-mid); margin: 0 auto 2.6rem; max-width: 560px; padding: 0 1rem;
+    }
+    .arrivals-page .empty-state { background: rgba(254,250,245,0.92); border-radius: 20px; max-width: 520px; margin: 0 auto; padding: 2.5rem 1.5rem; }
+    @media (max-width: 768px) { .arrivals-page { padding-top: 2.5rem; } .arrivals-intro { font-size: 1rem; margin-bottom: 1.8rem; } }
+
+    /* hero scallop sits straight on the sage stripes */
+    #page-arrivals .page-hero::after { background-color: var(--green-pale); }

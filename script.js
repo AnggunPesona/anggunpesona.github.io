@@ -249,6 +249,7 @@ const PAGE_TITLES = {
   shop:      'Coming Soon · Anggun Pesona',
   about:     'About · Anggun Pesona',
   reviews:   'Reviews & Finds · Anggun Pesona',
+  arrivals:  'Recent Arrivals · Anggun Pesona',
 };
 
 /* ── Pre-order collections ───────────────────────────────────────────────────
@@ -312,6 +313,7 @@ const PAGE_ROUTES = {
   '/reviews': 'reviews',
   '/shop': 'shop',
   '/about': 'about',
+  '/arrivals': 'arrivals',
 };
 
 function getCurrentPage() {
@@ -400,7 +402,8 @@ function initCurrentPage() {
   if (page === 'reviews')   { renderReviews(); loadReviewContent().then(renderReviews); }
   if (page === 'bridal')    { applyContactLinks(); }
   if (page === 'about')     { applyContactLinks(); initBrandsList(); }
-  if (page === 'home')      { applyContactLinks(); renderFeatured(); loadFeatured().then(renderFeatured); renderNews(); loadNews().then(renderNews); loadArrivals().then(renderArrivals); }
+  if (page === 'home')      { applyContactLinks(); renderFeatured(); loadFeatured().then(renderFeatured); renderNews(); loadNews().then(renderNews); }
+  if (page === 'arrivals')  { loadArrivals().then(renderArrivals); }
 }
 
 function openProductBySlug(slug, source) {
@@ -499,6 +502,11 @@ async function loadReviewContent() {
     batches.sort((a, b) => (arrivalTime(b.arrived) - arrivalTime(a.arrived)) || (a.order - b.order));
     const fromArrivals = batches.map(g => ({ photos: g.photos.join(', '), caption: g.batch }));
     if (fromArrivals.length) sourcedData = fromArrivals.concat(sourcedData);
+    // Each arrived pair with a photo also counts as a real-life photo of that product,
+    // so it shows on its pre-order card and in the "in real life" section.
+    const rl = (arr || []).filter(r => (r.product || '').trim() && (r.photo || r.photos || '').trim())
+      .map(r => ({ product: r.product.trim(), photos: r.photo || r.photos, caption: (r.batch || '').trim() }));
+    if (rl.length) reallifeData = rl.concat(reallifeData === REALLIFE_PHOTOS ? [] : reallifeData);
   } catch (e) { console.warn('Arrivals → Recently sourced load failed', e); }
   if (rea.status === 'fulfilled' && rea.value.length) reallifeData = rea.value;
   if (rev.status === 'rejected') console.warn('Reviews load failed — using defaults', rev.reason);
@@ -526,7 +534,7 @@ function ensureReviewsLoaded(cb) {
    "In stock" button automatically when the same product has a
    pair left in the In-Stock sheet (rows marked BOOKED / SOLD are skipped).
    ============================================================ */
-const ARRIVALS_MAX_BATCHES = 4;   // newest batches shown on the home page
+const ARRIVALS_MAX_BATCHES = 12;  // newest batches shown on the Recent Arrivals page
 const ARRIVALS_MAX_ITEMS   = 10;  // cards per batch
 let arrivalsData = [];
 let arrivalPo = [];   // [{name, path, photo}] from the pre-order tabs
@@ -598,7 +606,9 @@ function renderArrivals() {
   const sec  = document.getElementById('arrivals');
   const wrap = document.getElementById('arrivals-batches');
   if (!sec || !wrap) return;
-  if (!arrivalsData.length) { sec.style.display = 'none'; return; }
+  const empty = document.getElementById('arrivals-empty');
+  if (!arrivalsData.length) { wrap.innerHTML = ''; if (empty) empty.style.display = 'block'; return; }
+  if (empty) empty.style.display = 'none';
 
   const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -644,8 +654,9 @@ function renderArrivals() {
     }).join('');
     return `<div class="arr-batch">
       <div class="arr-batch-head">
-        <h3 class="arr-batch-name">${gi === 0 ? '<span class="arr-dot"></span>' : ''}${esc(g.batch)}</h3>
+        <h3 class="arr-batch-name">${esc(g.batch)}</h3>
         ${g.arrived ? `<span class="arr-batch-date">${esc(g.arrived)}</span>` : ''}
+        ${gi === 0 ? '<span class="arr-justin">just<br>in!</span>' : ''}
       </div>
       <div class="arr-grid">${cards}</div>
     </div>`;
@@ -1177,6 +1188,7 @@ function renderPreorders() {
       ${showPick ? `<span class="popular-badge">Anggun's Pick</span>` : ''}
       ${showReview ? '<span class="review-badge">★ Reviewed</span>' : ''}
       ${imgOrPlaceholder(firstPhoto)}
+      ${realLifeInsetHtml(p)}
       <div class="product-info">
         <div>${visibleCats(p).map(c => `<span class="tag tag-cat">${c}</span>`).join('')}</div>
         <div class="product-brand">${p.brand}</div>
@@ -1621,6 +1633,17 @@ function productHasReviews(p) {
 function getRealLifeForProduct(productName) {
   return (reallifeData || []).filter(r => reviewMatchesProduct(r, productName));
 }
+/* Small taped polaroid on a pre-order card showing our real-life photo of that pair. */
+function realLifeInsetHtml(p) {
+  if (!p || !p.name) return '';
+  const photos = getRealLifeForProduct(p.name).flatMap(getPhotoList);
+  if (!photos.length) return '';
+  const photosJson = JSON.stringify(photos).replace(/'/g, '&apos;').replace(/"/g, '&quot;');
+  return `<span class="rl-inset" role="button" aria-label="See the real pair" onclick="event.stopPropagation();openCarouselFromBadge('${photosJson}', 0)">
+    <span class="wm-box"><img src="${photos[0]}" alt="Real-life photo" loading="lazy" onerror="this.closest('.rl-inset').remove()"></span>
+    <span class="rl-label">the real pair${photos.length > 1 ? ' · ' + photos.length : ''}</span>
+  </span>`;
+}
 
 /* Build one review "polaroid" card from a review/bridal item.
    Returns '' when the item has no usable photos. Shared by the Reviews
@@ -1697,7 +1720,7 @@ function renderProductRealLife(p) {
   const existing = document.getElementById('detail-reallife-section');
   if (existing) existing.remove();
   // Pre-orders only.
-  if (!/\/preorders/.test(window.location.pathname)) return;
+  if (!PO_COLLECTIONS[currentPath()]) return;
   if (!p || !p.name) return;
 
   const matches = getRealLifeForProduct(p.name);

@@ -31,7 +31,13 @@
     </li>
     <li><a href="/instocks">In-Stocks</a></li>
     <li><a href="/bridal">Bridal</a></li>
-    <li><a href="/reviews">Reviews</a></li>
+    <li class="nav-dropdown">
+      <a href="/reviews">Reviews &amp; Arrivals</a>
+      <ul class="nav-submenu">
+        <li><a href="/reviews">Customer Reviews</a></li>
+        <li><a href="/arrivals">Recent Arrivals</a></li>
+      </ul>
+    </li>
     <li><a href="/shop" class="soon-link">Shop Soon</a></li>
     <li><a href="/about">About</a></li>
   </ul>
@@ -115,16 +121,6 @@
 
     <!-- Featured trio — filled by renderFeatured() from the Featured sheet tab -->
     <div class="gallery-row" id="featured-grid"></div>
-  </section>
-
-  <!-- Recently Arrived — filled by renderArrivals() from the Arrivals sheet tab -->
-  <section class="arrivals" id="arrivals" style="display:none;">
-    <div class="arrivals-head">
-      <span class="eyebrow">Fresh off the batch</span>
-      <h2 class="section-title">Recently <em>arrived</em></h2>
-      <p class="section-sub">Fresh pairs that just reached our angguns from our latest pre-order batches. Love what you see? Join the next batch, or shop the pairs available in stock.</p>
-    </div>
-    <div class="arrivals-batches" id="arrivals-batches"></div>
   </section>
 
   <!-- What we offer -->
@@ -216,19 +212,6 @@
   <hr class="footer-hr">
   <p class="footer-copy">© 2024 Anggun Pesona · made with love for our dearest angguns 💕</p>
 </footer>
-
-<!-- Photo viewer (used by the Recently Arrived cards) -->
-<div class="carousel-modal" id="carousel-modal">
-  <button class="carousel-close" onclick="closeCarousel()">✕</button>
-  <div class="carousel-container">
-    <button class="carousel-nav carousel-prev" onclick="carouselPrev()">←</button>
-    <div class="carousel-viewer">
-      <img class="carousel-img" id="carousel-img" src="" alt="">
-    </div>
-    <button class="carousel-nav carousel-next" onclick="carouselNext()">→</button>
-  </div>
-  <div class="carousel-counter"><span id="carousel-counter-text"></span></div>
-</div>
 
 <button id="scrollTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Scroll to top">↑</button>
 
