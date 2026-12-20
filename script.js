@@ -1933,12 +1933,8 @@ function openCarousel(photos, startIndex = 0) {
   // openCarouselFromBadge re-adds 'wm-content' for our review/real-life photos.
   modal.classList.remove('wm-content');
   document.body.style.overflow = 'hidden';
+  initCarouselZoom();
   updateCarousel();
-
-  // Add touch listeners
-  const viewer = modal.querySelector('.carousel-viewer');
-  viewer.addEventListener('touchstart', handleTouchStart, false);
-  viewer.addEventListener('touchend', handleTouchEnd, false);
 }
 
 function openCarouselFromBadge(photosJson, startIndex) {
@@ -1955,14 +1951,10 @@ function openCarouselFromBadge(photosJson, startIndex) {
 
 function closeCarousel() {
   carouselState.photos = [];
+  resetCarouselZoom();
   const modal = document.getElementById('carousel-modal');
   modal.classList.remove('open');
   document.body.style.overflow = '';
-
-  // Remove touch listeners
-  const viewer = modal.querySelector('.carousel-viewer');
-  viewer.removeEventListener('touchstart', handleTouchStart);
-  viewer.removeEventListener('touchend', handleTouchEnd);
 }
 
 function carouselNext() {
@@ -1980,6 +1972,7 @@ function carouselPrev() {
 }
 
 function updateCarousel() {
+  resetCarouselZoom();
   const photo = carouselState.photos[carouselState.currentIndex];
   document.getElementById('carousel-img').src = photo;
   document.getElementById('carousel-counter-text').textContent =
@@ -1990,26 +1983,176 @@ function updateCarousel() {
   document.querySelector('.carousel-next').classList.toggle('disabled', carouselState.currentIndex === carouselState.photos.length - 1);
 }
 
-function handleTouchStart(e) {
-  carouselState.touchStart = e.changedTouches[0].screenX;
+/* ---------- Zoom inside the carousel ----------
+   So customers can read small size charts on catalogue photos.
+   Phones: pinch to zoom, drag to move around, double-tap to zoom in/out.
+   Computers: click to zoom in/out, drag to move, mouse wheel to zoom.
+   When NOT zoomed, a sideways swipe still changes photo as before.
+   Only the photo is scaled; the watermark (on .carousel-viewer::after)
+   stays put. */
+const CZ_MAX = 5;          // furthest zoom
+const CZ_TAP_ZOOM = 2.5;   // zoom level for a click / double-tap
+let cz = { s: 1, x: 0, y: 0 };
+let czInit = false;
+
+function czEls() {
+  const viewer = document.querySelector('#carousel-modal .carousel-viewer');
+  return { viewer, img: viewer && viewer.querySelector('.carousel-img') };
 }
 
-function handleTouchEnd(e) {
-  carouselState.touchEnd = e.changedTouches[0].screenX;
-  handleSwipe();
+function czApply(animate) {
+  const { viewer, img } = czEls();
+  if (!img) return;
+  img.style.transition = animate ? 'transform 0.25s ease' : 'none';
+  img.style.transform = cz.s === 1 ? '' : `translate(${cz.x}px, ${cz.y}px) scale(${cz.s})`;
+  viewer.classList.toggle('zoomed', cz.s > 1);
 }
 
-function handleSwipe() {
-  const diff = carouselState.touchStart - carouselState.touchEnd;
-  const threshold = 50; // pixels
+function resetCarouselZoom() {
+  cz = { s: 1, x: 0, y: 0 };
+  czApply(false);
+}
 
-  if (Math.abs(diff) > threshold) {
-    if (diff > 0) {
-      carouselNext();
-    } else {
-      carouselPrev();
+// Keep the zoomed photo from being dragged off-screen.
+function czClamp() {
+  const { viewer, img } = czEls();
+  const maxX = Math.max(0, (img.offsetWidth * cz.s - viewer.clientWidth) / 2);
+  const maxY = Math.max(0, (img.offsetHeight * cz.s - viewer.clientHeight) / 2);
+  cz.x = Math.min(maxX, Math.max(-maxX, cz.x));
+  cz.y = Math.min(maxY, Math.max(-maxY, cz.y));
+}
+
+// Zoom to level `s`, keeping the screen point (px, py) still.
+function czZoomAt(s, px, py, animate) {
+  const { viewer, img } = czEls();
+  s = Math.min(CZ_MAX, Math.max(1, s));
+  const r = viewer.getBoundingClientRect();
+  const cx = r.left + img.offsetLeft + img.offsetWidth / 2;
+  const cy = r.top + img.offsetTop + img.offsetHeight / 2;
+  const k = s / cz.s;
+  cz.x = (px - cx) - ((px - cx) - cz.x) * k;
+  cz.y = (py - cy) - ((py - cy) - cz.y) * k;
+  cz.s = s;
+  if (s === 1) { cz.x = 0; cz.y = 0; }
+  czClamp();
+  czApply(animate);
+}
+
+function czToggleAt(px, py) {
+  if (cz.s > 1) czZoomAt(1, px, py, true);
+  else czZoomAt(CZ_TAP_ZOOM, px, py, true);
+}
+
+function initCarouselZoom() {
+  if (czInit) return;
+  const { viewer } = czEls();
+  if (!viewer) return;
+  czInit = true;
+
+  /* --- Touch (phones & tablets) --- */
+  let t = null;        // current gesture
+  let lastTap = 0;
+  let lastTouch = 0;   // phones also fire fake mouse clicks after a tap; ignore those
+  const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  const mid = (a, b) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
+
+  viewer.addEventListener('touchstart', e => {
+    lastTouch = Date.now();
+    if (e.touches.length === 2) {
+      const m = mid(e.touches[0], e.touches[1]);
+      t = { mode: 'pinch', d: dist(e.touches[0], e.touches[1]), s: cz.s, mx: m.x, my: m.y, moved: true };
+    } else if (e.touches.length === 1) {
+      const p = e.touches[0];
+      t = { mode: cz.s > 1 ? 'pan' : 'swipe', sx: p.clientX, sy: p.clientY,
+            ox: cz.x, oy: cz.y, moved: false };
     }
-  }
+  }, { passive: true });
+
+  viewer.addEventListener('touchmove', e => {
+    if (!t) return;
+    e.preventDefault();
+    if (t.mode === 'pinch' && e.touches.length === 2) {
+      const m = mid(e.touches[0], e.touches[1]);
+      // Pan with the fingers' midpoint, then zoom around it.
+      cz.x += m.x - t.mx; cz.y += m.y - t.my;
+      t.mx = m.x; t.my = m.y;
+      czZoomAt(t.s * dist(e.touches[0], e.touches[1]) / t.d, m.x, m.y, false);
+    } else if (e.touches.length === 1) {
+      const p = e.touches[0];
+      if (Math.abs(p.clientX - t.sx) > 8 || Math.abs(p.clientY - t.sy) > 8) t.moved = true;
+      if (t.mode === 'pan') {
+        cz.x = t.ox + (p.clientX - t.sx);
+        cz.y = t.oy + (p.clientY - t.sy);
+        czClamp();
+        czApply(false);
+      }
+    }
+  }, { passive: false });
+
+  viewer.addEventListener('touchend', e => {
+    lastTouch = Date.now();
+    if (!t) return;
+    if (t.mode === 'pinch') {
+      if (e.touches.length === 1) {
+        // One finger lifted: carry on panning with the other.
+        const p = e.touches[0];
+        t = { mode: cz.s > 1 ? 'pan' : 'none', sx: p.clientX, sy: p.clientY, ox: cz.x, oy: cz.y, moved: true };
+        return;
+      }
+      if (cz.s < 1.05) resetCarouselZoom();
+      t = null;
+      return;
+    }
+    if (e.touches.length) return;
+    const p = e.changedTouches[0];
+    if (!t.moved) {
+      const now = Date.now();
+      if (now - lastTap < 300) {        // double-tap
+        czToggleAt(p.clientX, p.clientY);
+        lastTap = 0;
+      } else {
+        lastTap = now;
+      }
+    } else if (t.mode === 'swipe') {
+      const dx = t.sx - p.clientX;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(t.sy - p.clientY)) {
+        dx > 0 ? carouselNext() : carouselPrev();
+      }
+    }
+    t = null;
+  });
+
+  /* --- Mouse (computers) --- */
+  let m = null;
+  viewer.addEventListener('mousedown', e => {
+    if (e.button !== 0 || Date.now() - lastTouch < 800) return;
+    e.preventDefault();
+    m = { sx: e.clientX, sy: e.clientY, ox: cz.x, oy: cz.y, moved: false };
+  });
+  window.addEventListener('mousemove', e => {
+    if (!m) return;
+    if (Math.abs(e.clientX - m.sx) > 4 || Math.abs(e.clientY - m.sy) > 4) m.moved = true;
+    if (m.moved && cz.s > 1) {
+      viewer.classList.add('dragging');
+      cz.x = m.ox + (e.clientX - m.sx);
+      cz.y = m.oy + (e.clientY - m.sy);
+      czClamp();
+      czApply(false);
+    }
+  });
+  window.addEventListener('mouseup', e => {
+    if (!m) return;
+    viewer.classList.remove('dragging');
+    if (!m.moved) czToggleAt(e.clientX, e.clientY);
+    m = null;
+  });
+  viewer.addEventListener('wheel', e => {
+    e.preventDefault();
+    czZoomAt(cz.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY, false);
+  }, { passive: false });
+
+  // Re-fit if the window is resized/rotated while zoomed.
+  window.addEventListener('resize', () => { if (cz.s > 1) { czClamp(); czApply(false); } });
 }
 
 // Update keyboard listener to handle carousel
