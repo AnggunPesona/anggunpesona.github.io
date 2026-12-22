@@ -839,7 +839,11 @@ function getProductSizes(product) {
   if (!product || !product.sizes) return [];
   const variants = parseSizeVariants(product.sizes);
   const all = new Set();
-  Object.values(variants.map).forEach(arr => arr.forEach(s => all.add(s)));
+  // "*" is the full size run (used to show sold-out sizes), so skip it in filters
+  Object.entries(variants.map).forEach(([colour, arr]) => {
+    if (variants.isVariant && colour === '*') return;
+    arr.forEach(s => all.add(s));
+  });
   return [...all];
 }
 
@@ -1421,20 +1425,22 @@ function renderDetail(index, source) {
   window._waCtx = { isPreorder, name: p.name, price, wa };
   const ctaLabel = isPreorder ? 'Pre-order via WhatsApp' : 'Order via WhatsApp';
 
+  const sizeVariants = parseSizeVariants(p.sizes);
   const colourList = (p.colors || '').split(',').map(c => c.trim()).filter(Boolean);
+  // A colour listed in the Sizes cell with no sizes after it is sold out
+  const colourSoldOut = c => sizeVariants.isVariant && sizeVariants.map[c] && !sizeVariants.map[c].length;
   const coloursHtml = colourList.length ? `
     <div class="detail-section-label">Available Colours</div>
     <div class="colour-swatches" id="colour-swatches">
-      ${colourList.map(c => `<button class="colour-pill" onclick="selectColour(this,'${c}')">${c}</button>`).join('')}
+      ${colourList.map(c => colourSoldOut(c)
+        ? `<button class="colour-pill sold-out" disabled title="Sold out">${c}</button>`
+        : `<button class="colour-pill" onclick="selectColour(this,'${c}')">${c}</button>`).join('')}
     </div>` : '';
 
-  const sizeVariants = parseSizeVariants(p.sizes);
   window._currentSizeVariants = sizeVariants;
   let initialSizes;
   if (sizeVariants.isVariant) {
-    const all = new Set();
-    Object.values(sizeVariants.map).forEach(arr => arr.forEach(s => all.add(s)));
-    initialSizes = [...all];
+    initialSizes = variantFullSizes(sizeVariants);
   } else {
     initialSizes = sizeVariants.map['*'];
   }
@@ -1444,9 +1450,9 @@ function renderDetail(index, source) {
        <div class="size-chart-table" id="sizeChartTable"><img src="${driveUrl(p.sizeChart)}" class="size-chart-img" alt="Size chart"></div>`
     : `<p class="size-chart-note">Not sure about your size? Contact us — we'll help you find the right fit.</p>`;
   const sizesHtml = initialSizes.length ? `
-    <div class="detail-section-label">Available Sizes (EU)${sizeVariants.isVariant ? ' — select a colour to filter' : ''}</div>
+    <div class="detail-section-label">Available Sizes (EU)${sizeVariants.isVariant ? ' — select a colour to see what\'s left' : ''}</div>
     <div class="size-row" id="size-row">
-      ${initialSizes.map(s => `<button class="size-btn" onclick="selectSize(this,'${s}')">${s}</button>`).join('')}
+      ${initialSizes.map(s => sizeBtnHtml(s, sizeVariants.isVariant && !getProductSizes(p).includes(s))).join('')}
     </div>
     ${sizeChartBlock}` : '';
 
@@ -1563,14 +1569,36 @@ function switchPhoto(url, el) {
   el.classList.add('active');
 }
 
+/* Every size the product comes in. Uses the "*" entry when the sheet has one,
+   e.g. "*: XS, S, M | Cocoa: XS, S | Black: M", otherwise all sizes listed. */
+function variantFullSizes(variants) {
+  if (variants.map['*']) return variants.map['*'];
+  const all = new Set();
+  Object.values(variants.map).forEach(arr => arr.forEach(s => all.add(s)));
+  return [...all];
+}
+function sizeBtnHtml(s, soldOut) {
+  return soldOut
+    ? `<button class="size-btn sold-out" disabled title="Sold out">${s}</button>`
+    : `<button class="size-btn" onclick="selectSize(this,'${s}')">${s}</button>`;
+}
+
 function selectColour(el, colour) {
   document.querySelectorAll('.colour-pill').forEach(s => s.classList.remove('selected'));
   el.classList.add('selected');
   const variantData = window._currentSizeVariants;
   if (variantData && variantData.isVariant) {
-    const sizes = variantData.map[colour] || [];
+    const full = variantFullSizes(variantData);
+    const left = variantData.map[colour] || full;
+    const picked = document.querySelector('.size-btn.selected')?.textContent?.trim() || '';
     const sizeRow = document.getElementById('size-row');
-    if (sizeRow) sizeRow.innerHTML = sizes.map(s => `<button class="size-btn" onclick="selectSize(this,'${s}')">${s}</button>`).join('');
+    if (sizeRow) {
+      sizeRow.innerHTML = full.map(s => sizeBtnHtml(s, !left.includes(s))).join('');
+      // Keep the size already picked, unless it is sold out in this colour
+      sizeRow.querySelectorAll('.size-btn:not(.sold-out)').forEach(b => {
+        if (b.textContent.trim() === picked) b.classList.add('selected');
+      });
+    }
   }
   buildWaLink();
 }

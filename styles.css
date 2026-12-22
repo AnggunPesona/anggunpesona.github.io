@@ -1941,6 +1941,13 @@
       border-color: var(--maroon);
       color: var(--cream);
     }
+    .size-btn.sold-out, .colour-pill.sold-out,
+    .size-btn.sold-out:hover, .colour-pill.sold-out:hover {
+      background: linear-gradient(to top right, transparent calc(50% - 1px), #b9a3a3 calc(50% - 1px), #b9a3a3 calc(50% + 1px), transparent calc(50% + 1px)), #f1ebe6;
+      border-color: var(--border);
+      color: #8f7c7c;
+      cursor: not-allowed;
+    }
     .size-chart-toggle {
       display: inline-flex; align-items: center; gap: 0.4rem;
       font-family: 'Cormorant Garamond', serif;
