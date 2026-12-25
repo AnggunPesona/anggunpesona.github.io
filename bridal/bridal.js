@@ -110,7 +110,7 @@ async function loadBridal() {
   brStyles = brGroup(rows || BRIDAL_FALLBACK);
   brNotes  = (notes || BRIDAL_NOTES_FALLBACK).filter(n => (n['Note'] || '').trim());
   document.getElementById('br-loading').style.display = 'none';
-  renderBrNotes(); renderBrFilters(); renderBridal();
+  renderBrFilters(); renderBridal();
 }
 
 /* ---------- in-stock bridal strip ---------- */
@@ -148,23 +148,27 @@ async function loadBridalInstocks() {
   } catch (e) { console.warn('In-stock bridal not loaded:', e); }
 }
 
-/* ---------- notes ---------- */
-function renderBrNotes() {
-  const $n = document.getElementById('br-notes-list');
-  if (!$n) return;
-  // Tips whose Source mentions "customer" are the headline tips: always shown as a slim line.
-  // Everything else becomes a small chip that opens on tap.
-  const star = brNotes.filter(n => /customer/i.test(n['Source'] || ''));
-  const rest = brNotes.filter(n => !/customer/i.test(n['Source'] || ''));
-  $n.innerHTML =
-    star.map(n => `<div class="br-note-star"><span class="br-note-ic">${brEsc(n['Icon'] || '✦')}</span>
-      <div><b>${brEsc(n['Title'] || '')}:</b> ${brEsc(n['Note'])} <span class="br-note-src">— ${brEsc(n['Source'])}</span></div></div>`).join('') +
-    (rest.length ? `<div class="br-tips">${rest.map(n => `<details class="br-tip">
-      <summary><span class="br-note-ic">${brEsc(n['Icon'] || '✦')}</span>${brEsc(n['Title'] || '')}</summary>
-      <p>${brEsc(n['Note'])}${n['Source'] ? ` <span class="br-note-src">— ${brEsc(n['Source'])}</span>` : ''}</p>
-    </details>`).join('')}</div>` : '');
-  const brands = [...new Set(brNotes.map(n => n['Brand']).filter(Boolean))];
-  const $t = document.getElementById('br-notes-brand'); if ($t) $t.textContent = brands.join(' · ') + (rest.length ? ' · tap a tip to read' : '');
+/* ---------- tips (BridalNotes tab) ----------
+   Each tip shows only on the pairs it is about, inside the pair's pop-up.
+   "Show On" column: words to look for in the pair's style, material, look, width or heel
+   (e.g. "satin, suede" · "pumps" · "high heel" · "standard width"). Blank = every pair, "none" = hidden.
+   Tips with a Brand are sizing tips: they show only if the pair has no Fit Note of its own. */
+function brTipsFor(s) {
+  const about = [s.sil, s.upper, s.looks.join(' '), /wide/i.test(s.fit) ? 'wide fit' : 'standard width',
+    s.heelCm !== null && s.heelCm > 6 ? 'high heel' : ''].join(' ').toLowerCase();
+  return brNotes.filter(n => {
+    const brand = (n['Brand'] || '').trim(), on = brList((n['Show On'] || '').toLowerCase());
+    if (brand && (brand !== s.brand || s.fitNote)) return false;
+    return !on.length || on.some(w => about.includes(w));
+  });
+}
+function brTipsHtml(s) {
+  const tips = brTipsFor(s); if (!tips.length) return '';
+  return `<div class="br-m-label">Good to know for this pair</div>
+      <div class="br-tips">${tips.map(n => `<details class="br-tip">
+        <summary><span class="br-note-ic">${brEsc(n['Icon'] || '✦')}</span>${brEsc(n['Title'] || '')}</summary>
+        <p>${brEsc(n['Note'])}</p>
+      </details>`).join('')}</div>`;
 }
 
 /* ---------- filters ---------- */
@@ -262,6 +266,7 @@ function renderBridal() {
     const vs = brMatchingVariants(s), v = vs[0];
     const prices = vs.map(x => x.price).filter(x => x !== null);
     const min = prices.length ? Math.min(...prices) : null, max = prices.length ? Math.max(...prices) : null;
+    const nTips = brTipsFor(s).length;
     const tag = s.tags.find(t => !/sale/i.test(t)) || (vs.some(x => /sale/i.test(x.tag)) ? 'Sale' : '');
     return `<article class="br-card" onclick="openBrModal('${s.slug}','${brEsc(v.colour)}')" tabindex="0" onkeydown="if(event.key==='Enter')this.click()">
       ${tag ? `<span class="br-tag${/sale/i.test(tag) ? ' sale' : ''}">${brEsc(tag)}</span>` : ''}
@@ -272,7 +277,7 @@ function renderBridal() {
         <div class="br-swatches">${s.variants.map(x => `<i title="${brEsc(x.colour)}" class="${vs.includes(x) ? '' : 'dim'}" style="background:${brSwatch(x.colour)}"></i>`).join('')}<span>${s.variants.length > 1 ? s.variants.length + ' colours' : brEsc(s.variants[0].colour)}</span></div>
         <div class="br-meta">${s.heelCm !== null ? `👠 ${brEsc(s.heel || s.heelCm + ' cm')}` : ''}${/wide/i.test(s.fit) ? ' · Wide fit' : ''}</div>
         ${s.fitNote ? `<div class="br-fit">📏 ${brEsc(s.fitNote.split('—')[0].trim())}</div>` : ''}
-        <div class="br-price">${min !== null ? CONFIG.CURRENCY + min + (max !== min ? '–' + max : '') : 'Ask us'}</div>
+        <div class="br-price">${min !== null ? CONFIG.CURRENCY + min + (max !== min ? '–' + max : '') : 'Ask us'}${nTips ? `<span class="br-tipcount">💡 ${nTips} ${nTips === 1 ? 'tip' : 'tips'}</span>` : ''}</div>
       </div></article>`;
   }).join('');
 }
@@ -325,6 +330,7 @@ function renderBrModal() {
       <div class="br-m-swatches">${s.variants.map(x => `<button type="button" class="${x === v ? 'on' : ''}" title="${brEsc(x.colour)}" data-c="${brEsc(x.colour)}" onclick="brPickColour(this.dataset.c)"><i style="background:${brSwatch(x.colour)}"></i>${brEsc(x.colour)}</button>`).join('')}</div>
       <table class="br-m-specs">${rows.map(r => `<tr><th>${r[0]}</th><td>${brEsc(r[1])}</td></tr>`).join('')}</table>
       ${s.fitNote ? `<div class="br-m-fit"><b>📏 Sizing:</b> ${brEsc(s.fitNote)}<br><span>Tell us your usual size and foot length (cm) and we'll double-check for you.</span></div>` : ''}
+      ${brTipsHtml(s)}
       <label class="br-m-label" for="br-m-size">Your size (EU)</label>
       <select id="br-m-size" class="filter-select"><option value="">Not sure yet — help me</option>${s.sizes.map(z => `<option${z === (keepSize || brF.size) ? ' selected' : ''}>${z}</option>`).join('')}</select>
       <a class="btn btn-whatsapp br-m-cta" href="#" onclick="return brEnquire()">💍 Enquire on WhatsApp</a>

@@ -1985,62 +1985,71 @@ const BRIDAL_NOTES_FALLBACK = [
   "Icon": "📏",
   "Title": "My Ballerine pumps run big",
   "Note": "Our Angguns have found My Ballerine's closed pumps roomy. If you're between sizes, go for the smaller one.",
-  "Source": "From Anggun customers"
+  "Source": "From Anggun customers",
+  "Show On": "pumps"
  },
  {
   "Brand": "My Ballerine",
   "Icon": "🏷️",
   "Title": "My Ballerine's size guide",
   "Note": "My Ballerine lists most styles as true to size, and says to size up if you're between sizes. Use that for strappy and open-toe styles — for pumps, see the tip above.",
-  "Source": "My Ballerine size guide"
+  "Source": "My Ballerine size guide",
+  "Show On": ""
  },
  {
   "Brand": "Rico Rinaldi",
   "Icon": "📏",
   "Title": "Rico Rinaldi sizes by foot length",
   "Note": "35 = 21 cm, 36 = 22 cm, 37 = 23 cm, 38 = 24 cm, 39 = 25 cm, 40 = 26 cm, 41 = 26.5 cm, 42 = 27 cm. Measure heel to longest toe and pick the size that matches.",
-  "Source": "Rico Rinaldi size chart"
+  "Source": "Rico Rinaldi size chart",
+  "Show On": ""
  },
  {
   "Brand": "Happy2u",
   "Icon": "🏷️",
   "Title": "Happy2u sizing",
   "Note": "Happy2u lists most styles as true to size. A few differ: Yugene sandals run small (take one size up), and for Aurel go one size up if your feet are wide.",
-  "Source": "Happy2u size notes"
+  "Source": "Happy2u size notes",
+  "Show On": ""
  },
  {
   "Brand": "",
   "Icon": "👣",
   "Title": "Wide feet?",
   "Note": "Look for WideFit styles, like My Ballerine’s Linnea Ultra WideFit slingback. Tick “Wide fit only” in the filters to see them.",
-  "Source": "My Ballerine"
+  "Source": "My Ballerine",
+  "Show On": "standard width"
  },
  {
   "Brand": "",
   "Icon": "👠",
-  "Title": "Pick your heel height",
-  "Note": "Styles here run from 1 cm flats up to an 8.5 cm heel. For a long day of photos and bersanding, a block heel or 6 cm and under is kinder on your feet.",
-  "Source": "Anggun tip"
+  "Title": "Long day in heels?",
+  "Note": "Heels over 6 cm look lovely in photos, but it can be a long day of photos and bersanding. A block heel, or 6 cm and under, is kinder on your feet.",
+  "Source": "Anggun tip",
+  "Show On": "high heel"
  },
  {
   "Brand": "",
   "Icon": "💧",
   "Title": "Satin & suede care",
   "Note": "Satin and suede mark easily with water — keep them dry, and away from fresh inai/berinai until it has fully set.",
-  "Source": "Anggun tip"
+  "Source": "Anggun tip",
+  "Show On": "satin, suede"
  },
  {
   "Brand": "",
   "Icon": "📐",
   "Title": "Not sure of your size?",
   "Note": "Measure your foot length in cm (heel to longest toe) and WhatsApp it to us with your usual size — we'll check it against the brand's chart for the style you like.",
-  "Source": "Anggun tip"
+  "Source": "Anggun tip",
+  "Show On": "none"
  },
  {
   "Brand": "",
   "Icon": "⏳",
   "Title": "Order early",
   "Note": "Pre-orders take about 2–3 weeks to arrive, and popular bridal sizes can sell out at the brand. Ordering 1–2 months ahead gives you breathing room if a size or colour runs out.",
-  "Source": "Anggun tip"
+  "Source": "Anggun tip",
+  "Show On": ""
  }
 ];

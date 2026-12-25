@@ -28,23 +28,7 @@
 .br-is-price span { font-weight: 600; font-size: .75rem; margin-left: .3rem; }
 
 /* what to look out for — compact */
-.br-notes { background: var(--butter); border: 2px solid var(--gold); border-radius: 16px; padding: .9rem 1rem .9rem; margin-bottom: 1.6rem; position: relative; }
-.br-notes .tape { z-index: 2; width: 70px; height: 18px; }
-.br-notes-head { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; margin-bottom: .6rem; }
-.br-notes-head h2 { font-family: 'Playfair Display', serif; font-style: italic; font-size: 1.15rem; color: var(--maroon); }
-.br-notes-head span { font-family: 'Cormorant Garamond', serif; font-style: italic; color: var(--text-light); font-size: .95rem; }
-.br-note-star { display: flex; gap: .55rem; align-items: flex-start; background: var(--pink-pale); border: 1.5px solid var(--pink-hot); border-radius: 10px; padding: .5rem .75rem; font-size: .86rem; color: var(--text-mid); line-height: 1.45; margin-bottom: .55rem; }
-.br-note-star b { color: var(--maroon); }
 .br-note-ic { font-size: 1rem; line-height: 1.35; }
-.br-note-src { font-size: .72rem; color: var(--text-light); font-style: italic; white-space: nowrap; }
-.br-tips { display: flex; flex-wrap: wrap; gap: .4rem; align-items: flex-start; }
-.br-tip { background: #fff; border: 1px solid var(--cream-dark); border-radius: 999px; font-size: .8rem; color: var(--text-mid); transition: border-color .15s; }
-.br-tip[open] { border-radius: 12px; flex-basis: 100%; border-color: var(--gold); }
-.br-tip summary { list-style: none; cursor: pointer; padding: .3rem .75rem; display: flex; align-items: center; gap: .35rem; font-weight: 600; color: var(--maroon); }
-.br-tip summary::-webkit-details-marker { display: none; }
-.br-tip summary::after { content: '+'; margin-left: .2rem; color: var(--text-light); font-weight: 400; }
-.br-tip[open] summary::after { content: '–'; }
-.br-tip p { padding: 0 .85rem .6rem 2.1rem; line-height: 1.5; font-size: .83rem; }
 
 /* layout: filters + grid */
 .br-layout { display: grid; grid-template-columns: 270px 1fr; gap: 1.5rem; align-items: start; }
@@ -224,14 +208,6 @@
   .br-ct-go { grid-column: 2; margin-left: 0; }
   .br-steps { gap: .35rem; }
   .br-steps span { font-size: .74rem; padding: .3rem .7rem; }
-  .br-note-star { font-size: .82rem; }
-  .br-notes-head h2 { font-size: 1.05rem; }
-  .br-notes-head span { font-size: .85rem; }
-  .br-tips { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
-  .br-tip { font-size: .74rem; border-radius: 10px; }
-  .br-tip summary { padding: .3rem .5rem; }
-  .br-tip[open] { grid-column: 1 / -1; }
-  .br-tip p { padding: 0 .6rem .55rem .6rem; font-size: .8rem; }
 }
 .br-custom-price .free { background: var(--green-pale); }
 .br-custom-price .free b { color: var(--green-deep); }
@@ -246,3 +222,13 @@
 .br-search input:focus { border-color: var(--maroon); box-shadow: 0 0 0 3px rgba(107,15,26,.08); }
 .br-search-ic { position: absolute; left: .95rem; top: 50%; transform: translateY(-50%); font-size: .95rem; opacity: .5; pointer-events: none; }
 .br-search-x { position: absolute; right: .55rem; top: 50%; transform: translateY(-50%); border: 0; background: var(--pink-light, #f8e1e7); color: var(--maroon); width: 1.6rem; height: 1.6rem; border-radius: 50%; font-size: .75rem; cursor: pointer; line-height: 1; }
+
+/* tips inside the pair's pop-up + the small count on each card */
+.br-tips { display: flex; flex-direction: column; gap: .35rem; }
+.br-tip { background: var(--butter); border: 1px solid var(--cream-dark); border-radius: 10px; font-size: .82rem; color: var(--text-mid); }
+.br-tip summary { list-style: none; cursor: pointer; padding: .5rem .7rem; display: flex; align-items: center; gap: .45rem; font-weight: 600; color: var(--maroon); }
+.br-tip summary::-webkit-details-marker { display: none; }
+.br-tip summary::after { content: '+'; margin-left: auto; color: var(--text-light); font-weight: 400; }
+.br-tip[open] summary::after { content: '–'; }
+.br-tip p { padding: 0 .7rem .6rem 2.2rem; line-height: 1.5; }
+.br-tipcount { float: right; margin-top: .2rem; font-size: .72rem; font-weight: 600; color: var(--text-light); }
