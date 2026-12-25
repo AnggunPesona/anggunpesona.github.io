@@ -49,6 +49,14 @@ const BR_BUDGETS = [
   { k:'B$91+',      test:p => p > 90 },
 ];
 const BR_SIZES = ['35','36','37','38','39','40','41','42'];
+/* Full size run per brand: a size in the run that is missing from a colour's Sizes cell shows crossed out.
+   Sheet: Sizes = what is in stock for THAT colour, or "Sold out" when nothing is left. */
+const BR_RUNS = {
+  'My Ballerine': BR_SIZES, 'Rico Rinaldi': BR_SIZES,
+  'Machino': ['35','36','37','38','39','40','41'],
+  'Happy2u': ['36','37','38','39','40','41'],
+  'Wanzar': ['35','36','37','38','39','40'],
+};
 
 let brStyles = [], brNotes = [];
 const brF = { q:'', theme:'', fam:[], look:[], sil:[], heel:[], budget:[], brand:[], size:'', wide:false, sort:'featured' };
@@ -77,15 +85,17 @@ function brGroup(rows) {
       sil: (r['Silhouette'] || 'Heels').trim(),
       heelCm: brNum(r['Heel (cm)']), heel: r['Heel'] || '', toe: r['Toe'] || '', upper: r['Upper'] || '',
       looks: brList(r['Look']), fit: (r['Fit'] || 'Normal').trim(),
-      sizes: brList(r['Sizes']).length ? brList(r['Sizes']) : BR_SIZES.slice(),
       fitNote: r['Fit Note'] || '', variants: [],
     });
     const s = map.get(key);
     const photos = brList(r['Photo URL']).map(u => brPhoto(u));
-    s.variants.push({ colour: (r['Colour'] || '').trim(), price: brNum(r['Price (BND)']), photos, photo: photos[0] || '', tag: (r['Tag'] || '').trim() });
+    const sizes = /sold\s*out/i.test(r['Sizes'] || '') ? [] : (brList(r['Sizes']).length ? brList(r['Sizes']) : (BR_RUNS[brand] || BR_SIZES).slice());
+    s.variants.push({ sizes, colour: (r['Colour'] || '').trim(), price: brNum(r['Price (BND)']), photos, photo: photos[0] || '', tag: (r['Tag'] || '').trim() });
   });
   return [...map.values()].map((s, i) => {
     s.order = i;
+    s.sizes = [...new Set(s.variants.flatMap(v => v.sizes))].sort((a, b) => parseFloat(a) - parseFloat(b));   // in stock in any colour
+    s.run = [...new Set([...(BR_RUNS[s.brand] || []), ...s.sizes])].sort((a, b) => parseFloat(a) - parseFloat(b));
     const prices = s.variants.map(v => v.price).filter(p => p !== null);
     s.minPrice = prices.length ? Math.min(...prices) : null;
     s.tags = [...new Set(s.variants.map(v => v.tag).filter(Boolean))];
@@ -238,6 +248,7 @@ function brMatchingVariants(s) {
     (!terms.length || terms.every(t => (base + ' ' + v.colour.toLowerCase() + ' ' + brFamily(v.colour).toLowerCase()).includes(t))) &&
     (!th || th.pairs.includes(v.colour)) &&
     (!brF.fam.length || brF.fam.includes(brFamily(v.colour))) &&
+    (!brF.size || v.sizes.includes(brF.size)) &&
     (!brF.budget.length || (v.price !== null && brF.budget.some(k => BR_BUDGETS.find(b => b.k === k).test(v.price)))));
 }
 function brFiltered() {
@@ -263,12 +274,12 @@ function renderBridal() {
   $r.innerHTML = `<b>${list.length}</b> ${list.length === 1 ? 'style' : 'styles'}${list.length !== brStyles.length ? ` of ${brStyles.length}` : ''} · all in EU 35–42 unless noted`;
   $e.style.display = list.length ? 'none' : 'block';
   $g.innerHTML = list.map(s => {
-    const vs = brMatchingVariants(s), v = vs[0];
+    const vs = brMatchingVariants(s), v = vs.find(x => x.sizes.length) || vs[0];
     const prices = vs.map(x => x.price).filter(x => x !== null);
     const min = prices.length ? Math.min(...prices) : null, max = prices.length ? Math.max(...prices) : null;
     const nTips = brTipsFor(s).length;
     const tag = s.tags.find(t => !/sale/i.test(t)) || (vs.some(x => /sale/i.test(x.tag)) ? 'Sale' : '');
-    return `<article class="br-card" onclick="openBrModal('${s.slug}','${brEsc(v.colour)}')" tabindex="0" onkeydown="if(event.key==='Enter')this.click()">
+    return `<article class="br-card${s.sizes.length ? '' : ' br-soldout'}" onclick="openBrModal('${s.slug}','${brEsc(v.colour)}')" tabindex="0" onkeydown="if(event.key==='Enter')this.click()">
       ${tag ? `<span class="br-tag${/sale/i.test(tag) ? ' sale' : ''}">${brEsc(tag)}</span>` : ''}
       <div class="br-img"><img src="${brEsc(v.photo)}" alt="${brEsc(s.style + ' in ' + v.colour)}" loading="lazy" onerror="this.parentNode.classList.add('noimg')">${v.photos[1] ? `<img class="br-img-alt" src="${brEsc(v.photos[1])}" alt="" loading="lazy" onerror="this.remove()">` : ''}${v.photos.length > 1 ? `<span class="br-photo-count">📷 ${v.photos.length}</span>` : ''}</div>
       <div class="br-body">
@@ -277,7 +288,7 @@ function renderBridal() {
         <div class="br-swatches">${s.variants.map(x => `<i title="${brEsc(x.colour)}" class="${vs.includes(x) ? '' : 'dim'}" style="background:${brSwatch(x.colour)}"></i>`).join('')}<span>${s.variants.length > 1 ? s.variants.length + ' colours' : brEsc(s.variants[0].colour)}</span></div>
         <div class="br-meta">${s.heelCm !== null ? `👠 ${brEsc(s.heel || s.heelCm + ' cm')}` : ''}${/wide/i.test(s.fit) ? ' · Wide fit' : ''}</div>
         ${s.fitNote ? `<div class="br-fit">📏 ${brEsc(s.fitNote.split('—')[0].trim())}</div>` : ''}
-        <div class="br-price">${min !== null ? CONFIG.CURRENCY + min + (max !== min ? '–' + max : '') : 'Ask us'}${nTips ? `<span class="br-tipcount">💡 ${nTips} ${nTips === 1 ? 'tip' : 'tips'}</span>` : ''}</div>
+        <div class="br-price">${min !== null ? CONFIG.CURRENCY + min + (max !== min ? '–' + max : '') : 'Ask us'}${s.sizes.length ? '' : ' <span class="br-so">Sold out for now</span>'}${nTips ? `<span class="br-tipcount">💡 ${nTips} ${nTips === 1 ? 'tip' : 'tips'}</span>` : ''}</div>
       </div></article>`;
   }).join('');
 }
@@ -312,7 +323,7 @@ function brTouchEnd(e) { if (brTouchX === null) return; const dx = e.changedTouc
 function renderBrModal() {
   const s = brCur, v = brCurV;
   const sizeSel = document.getElementById('br-m-size'); const keepSize = sizeSel ? sizeSel.value : '';
-  const rows = [['Style', s.sil], ['Heel', s.heel], ['Toe', s.toe], ['Upper', s.upper], ['Fit', /wide/i.test(s.fit) ? 'Wide fit' : 'Standard width'], ['Sizes', 'EU ' + s.sizes.join(', ')]].filter(r => r[1]);
+  const rows = [['Style', s.sil], ['Heel', s.heel], ['Toe', s.toe], ['Upper', s.upper], ['Fit', /wide/i.test(s.fit) ? 'Wide fit' : 'Standard width']].filter(r => r[1]);
   document.getElementById('br-modal-body').innerHTML = `
     <div class="br-m-gallery">
       <div class="br-m-img" ontouchstart="brTouchStart(event)" ontouchend="brTouchEnd(event)">
@@ -327,12 +338,13 @@ function renderBrModal() {
       <div class="br-m-price">${v.price !== null ? CONFIG.CURRENCY + v.price : 'Ask us for the price'}${/sale/i.test(v.tag) ? ' <span class="br-tag sale inline">Sale</span>' : ''}</div>
       ${/sale/i.test(v.tag) ? '<div class="br-m-small">Brand sale price — may change once the sale ends.</div>' : ''}
       <div class="br-m-label">Colour · <b>${brEsc(v.colour)}</b></div>
-      <div class="br-m-swatches">${s.variants.map(x => `<button type="button" class="${x === v ? 'on' : ''}" title="${brEsc(x.colour)}" data-c="${brEsc(x.colour)}" onclick="brPickColour(this.dataset.c)"><i style="background:${brSwatch(x.colour)}"></i>${brEsc(x.colour)}</button>`).join('')}</div>
-      <table class="br-m-specs">${rows.map(r => `<tr><th>${r[0]}</th><td>${brEsc(r[1])}</td></tr>`).join('')}</table>
+      <div class="br-m-swatches">${s.variants.map(x => `<button type="button" class="${x === v ? 'on' : ''}${x.sizes.length ? '' : ' so'}" title="${brEsc(x.colour)}${x.sizes.length ? '' : ' (sold out)'}" data-c="${brEsc(x.colour)}" onclick="brPickColour(this.dataset.c)"><i style="background:${brSwatch(x.colour)}"></i>${brEsc(x.colour)}</button>`).join('')}</div>
+      <table class="br-m-specs">${rows.map(r => `<tr><th>${r[0]}</th><td>${brEsc(r[1])}</td></tr>`).join('')}
+        <tr><th>Sizes (EU)</th><td class="br-szs">${s.run.map(z => v.sizes.includes(z) ? `<span>${brEsc(z)}</span>` : `<s title="Sold out at the brand" aria-label="${brEsc(z)} sold out">${brEsc(z)}</s>`).join('')}${v.sizes.length ? '' : `<em>${brEsc(v.colour)} is sold out for now</em>`}</td></tr></table>
       ${s.fitNote ? `<div class="br-m-fit"><b>📏 Sizing:</b> ${brEsc(s.fitNote)}<br><span>Tell us your usual size and foot length (cm) and we'll double-check for you.</span></div>` : ''}
       ${brTipsHtml(s)}
       <label class="br-m-label" for="br-m-size">Your size (EU)</label>
-      <select id="br-m-size" class="filter-select"><option value="">Not sure yet — help me</option>${s.sizes.map(z => `<option${z === (keepSize || brF.size) ? ' selected' : ''}>${z}</option>`).join('')}</select>
+      <select id="br-m-size" class="filter-select"><option value="">Not sure yet — help me</option>${v.sizes.map(z => `<option${z === (keepSize || brF.size) ? ' selected' : ''}>${z}</option>`).join('')}</select>
       <a class="btn btn-whatsapp br-m-cta" href="#" onclick="return brEnquire()">💍 Enquire on WhatsApp</a>
       <div class="br-m-small">Pre-order · ETA about 2–3 weeks · availability confirmed when you order</div>
     </div>`;

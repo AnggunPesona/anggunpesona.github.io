@@ -232,3 +232,11 @@
 .br-tip[open] summary::after { content: '–'; }
 .br-tip p { padding: 0 .7rem .6rem 2.2rem; line-height: 1.5; }
 .br-tipcount { float: right; margin-top: .2rem; font-size: .72rem; font-weight: 600; color: var(--text-light); }
+
+/* sold-out sizes / colours */
+.br-szs span, .br-szs s { display:inline-block; min-width:2.1em; padding:.12em .4em; margin:0 .3em .3em 0; border:1px solid #d9b7bf; border-radius:8px; text-align:center; }
+.br-szs s { color:#a89a9c; background:#f4efee; border-color:#e6dcdb; text-decoration:line-through; }
+.br-szs em { display:block; color:#a86178; }
+.br-m-swatches button.so { opacity:.5; text-decoration:line-through; }
+.br-card.br-soldout .br-img { opacity:.6; }
+.br-so { font-size:.72em; font-weight:600; color:#a86178; }
