@@ -601,7 +601,7 @@ function arrivalSizes(raw) {
 
 /* Make a date like "15 Dec 2026" / "2026-12-15" / "15/12/2026" sortable (0 if unknown). */
 function arrivalTime(s) {
-  s = String(s || '').trim();
+  s = String(s || '').trim().replace(/(\d)(st|nd|rd|th)\b/i, '$1');   // "25th december" -> "25 december"
   let m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);   // day-first
   if (m) return new Date(+(m[3].length === 2 ? '20' + m[3] : m[3]), +m[2] - 1, +m[1]).getTime();
   const t = Date.parse(s);
@@ -633,7 +633,8 @@ function renderArrivals() {
   groups.sort((a, b) => (arrivalTime(b.arrived) - arrivalTime(a.arrived)) || (a.order - b.order));
 
   wrap.innerHTML = groups.slice(0, ARRIVALS_MAX_BATCHES).map((g, gi) => {
-    const cards = g.items.slice(0, ARRIVALS_MAX_ITEMS).map(r => {
+    // Newest arrival date first inside each month (sheet order kept for the same date).
+    const cards = g.items.slice().sort((a, b) => arrivalTime(b.arrived) - arrivalTime(a.arrived)).slice(0, ARRIVALS_MAX_ITEMS).map(r => {
       const po = arrivalMatch(arrivalPo, r.product);
       // instock column: another in-stock product name (e.g. same style, other colours), or "no" to hide.
       const isKey = (r.instock || '').trim();
