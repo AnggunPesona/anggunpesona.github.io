@@ -674,7 +674,6 @@ function renderArrivals() {
     return `<div class="arr-batch">
       <div class="arr-batch-head">
         <h3 class="arr-batch-name">${esc(g.batch)}</h3>
-        ${g.arrived ? `<span class="arr-batch-date">${esc(g.arrived)}</span>` : ''}
         ${gi === 0 ? '<span class="arr-justin">just<br>in!</span>' : ''}
       </div>
       <div class="arr-grid">${cards}</div>
