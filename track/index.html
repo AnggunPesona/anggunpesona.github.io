@@ -99,6 +99,14 @@
     .track-eta-val{display:block;font-family:'Playfair Display',serif;font-size:1.1rem;color:#3a2a30;margin-top:.05rem;}
     .track-eta-note{display:block;font-family:'DM Sans',sans-serif;font-size:.72rem;line-height:1.45;color:#a58c93;margin-top:.3rem;}
 
+    /* Personal note typed by admin in the "Customer Note" column */
+    .track-cnote{display:flex;gap:.6rem;margin-top:.8rem;padding:.8rem 1rem;border-radius:12px;
+      background:#fffaf3;border:1px dashed #e6c9a8;}
+    .track-cnote-ic{font-size:1.1rem;line-height:1.3;flex:0 0 auto;}
+    .track-cnote-label{display:block;font-family:'DM Sans',sans-serif;font-size:.68rem;font-weight:600;
+      letter-spacing:.08em;text-transform:uppercase;color:#a2566f;}
+    .track-cnote-text{display:block;font-family:'DM Sans',sans-serif;font-size:.86rem;line-height:1.5;color:#5a434b;
+      margin-top:.2rem;white-space:pre-line;overflow-wrap:anywhere;}
     .track-note{display:flex;gap:.55rem;margin-top:1.3rem;padding:.9rem 1rem;border-radius:12px;
       background:#faf4f6;border:1px solid #f0e2e6;font-family:'DM Sans',sans-serif;font-size:.82rem;
       line-height:1.5;color:#8a6b74;}
@@ -479,6 +487,9 @@ async function trackLookup(){
   const eta     = firstVal(['ETA','Upcoming ETA','Targeted ETA','Estimated Arrival','Est Arrival','Arrival','Est. Arrival']);
   const slot    = firstVal(['Slot','Booked Slot','Booking Slot','Collection Slot','Pickup Slot','Booking Detail','Booking Details']);
 
+  // Customer Note: public message typed by admin. Several items can each carry one; repeats show once.
+  const custNotes = [...new Set(matches.map(m=>col(m,['Customer Note','Customer Notes']).toString().trim()).filter(Boolean))];
+
   // Build the item list. Supports BOTH layouts:
   //  • one row per item  → Product / Color / Size in their own columns
   //  • one row per order  → a single Product cell packing several items,
@@ -553,6 +564,12 @@ async function trackLookup(){
          <span class="track-eta-note">This date is an estimate and will be updated according to our shipment monitoring.</span></span></div>`
     : '';
 
+  // Hidden once the order is collected / delivered, so an old note never lingers.
+  const custNoteHtml = (custNotes.length && !R.done)
+    ? `<div class="track-cnote"><span class="track-cnote-ic" aria-hidden="true">💌</span>
+         <span><span class="track-cnote-label">Note from Anggun Pesona</span><span class="track-cnote-text">${esc(custNotes.join('\n'))}</span></span></div>`
+    : '';
+
   box.innerHTML = `
     <div class="track-card">
       <div class="track-card-head">
@@ -563,6 +580,7 @@ async function trackLookup(){
       </div>
       ${itemsHtml}
       ${etaHtml}
+      ${custNoteHtml}
       ${stepsHtml}
       ${noteHtml}
       <div id="bookingArea"></div>
