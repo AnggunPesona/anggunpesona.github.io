@@ -1794,7 +1794,7 @@
     .detail-page-hero {
       background: var(--maroon);
       padding: 0.75rem 2rem 0.75rem;
-      padding-top: calc(68px + 0.75rem);
+      padding-top: 1.5rem; /* .page already clears the 68px nav; this clears its scallop edge */
       position: relative;
     }
     .detail-page-hero::before {
