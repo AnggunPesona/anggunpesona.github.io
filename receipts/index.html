@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Receipts (admin)</title>
+<link href="https://fonts.googleapis.com/css2?family=Italianno&family=Playfair+Display:ital,wght@1,400;1,700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 "DM Sans",Arial,sans-serif;color:#2B0A12;background:#FEFAF5;padding-bottom:96px}
+header{padding:20px 16px 8px;text-align:center}
+h1{font:400 44px/1 Italianno,cursive;color:#6B0F1A;margin:0}
+main{max-width:560px;margin:0 auto;padding:0 12px}
+input[type=text],input[type=search]{width:100%;font:inherit;padding:13px 14px;border:1px solid #D9BFC8;border-radius:10px;background:#fff;margin:8px 0}
+button{font:inherit;font-weight:700;border-radius:10px;padding:13px 16px;border:1px solid #6B0F1A;background:#fff;color:#6B0F1A}
+button.main{background:#6B0F1A;color:#fff}button:disabled{opacity:.45}
+.tabs{display:flex;gap:6px;margin:8px 0}.tabs button{flex:1;font-size:14px;font-weight:500;padding:10px 4px;border-color:#E8D0D8;color:#4A2030}
+.tabs button.on{background:#6B0F1A;color:#fff;border-color:#6B0F1A}
+label.row{display:grid;grid-template-columns:26px 1fr auto;gap:10px;background:#fff;border:1px solid #F0DDE3;border-radius:12px;padding:13px 12px;margin-bottom:8px}
+label.no{color:#777}input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:#6B0F1A}
+.items{font-size:14px;color:#6A4A55}.r{text-align:right;font-size:14px;white-space:nowrap}
+.bad{color:#B3261E}.warn{color:#8A5300}.ok{color:#2E5240}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #E8D0D8;padding:12px;display:flex;gap:8px;justify-content:center}
+.bar button{flex:1;max-width:270px}
+#msg{text-align:center;padding:10px;min-height:20px}.pic{display:block;width:250px;margin:0 auto 18px;border:1px solid #E8D0D8}
+[hidden]{display:none!important}
+@media print{body{padding:0;background:#fff}header,.bar,#msg{display:none!important}main{padding:0;margin:0;max-width:none}.pic{width:48mm;margin:0 5mm;border:0;break-after:page;break-inside:avoid}.pic:last-child{break-after:auto}}
+</style>
+<style id="pages"></style>
+</head>
+<body>
+<header><h1>Receipts</h1></header>
+<main>
+  <form id="login" hidden>
+    <p>Type your passcode. You will find it in your tracker, under Receipts &gt; Open my receipts page.</p>
+    <input type="text" id="code" autocapitalize="none" autocomplete="off" aria-label="Passcode">
+    <button class="main" style="width:100%">Open</button>
+  </form>
+  <section id="pick" hidden>
+    <input type="search" id="find" placeholder="Find a customer">
+    <div class="tabs" id="tabs"></div>
+    <div id="list"></div>
+  </section>
+  <div id="msg" role="status"></div>
+  <section id="done" hidden></section>
+</main>
+<div class="bar" id="pickBar" hidden><button id="all"></button><button id="view">Preview</button><button id="make" class="main"></button></div>
+<div class="bar" id="doneBar" hidden><button id="back">Back</button><button id="pdf">Download PDF</button><button id="share" class="main"></button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="/receipt.js?v=2"></script>
+<script>
+const $ = id => document.getElementById(id);
+const money = n => 'B$' + n.toFixed(2);
+let code = localStorage.getItem('rcCode') || '', orders = [], ticked = {}, tab = 'ready', made = [], details = {};
+const tabOf = o => o.receipt ? 'printed' : o.ready ? 'ready' : 'waiting';
+const say = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; };
+const show = part => {
+  $('login').hidden = part !== 'login'; $('pick').hidden = $('pickBar').hidden = part !== 'pick';
+  $('done').hidden = $('doneBar').hidden = part !== 'done'; window.scrollTo(0, 0);
+};
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+
+async function load() {
+  say('Loading your orders...');
+  try {
+    const res = await receiptAsk({ action: 'list', code });
+    if (res.error) { if (/passcode/.test(res.error)) { localStorage.removeItem('rcCode'); show('login'); } return say(res.error, true); }
+    localStorage.setItem('rcCode', code);
+    orders = res.orders; details = res.details; ticked = {};
+    orders.forEach(o => { if (tabOf(o) === 'ready' && !o.problem) ticked[o.key] = true; });
+    say(''); show('pick'); draw();
+  } catch (e) { say('Could not connect. Check your internet and refresh.', true); }
+}
+const inView = () => orders.filter(o => (o.customer + ' ' + o.shownNo + ' ' + o.receipt).toLowerCase().includes($('find').value.trim().toLowerCase()));
+const shown = () => inView().filter(o => tabOf(o) === tab);
+const chosen = () => shown().filter(o => ticked[o.key]);
+function draw() {
+  $('tabs').textContent = '';
+  [['ready', 'Ready'], ['waiting', 'Not arrived'], ['printed', 'Printed']].forEach(([id, name]) => {
+    const b = el('button', tab === id ? 'on' : '', `${name} (${inView().filter(o => tabOf(o) === id).length})`);
+    b.onclick = () => { tab = id; draw(); }; $('tabs').appendChild(b);
+  });
+  $('list').textContent = '';
+  if (!shown().length) $('list').appendChild(el('p', 'items', tab === 'ready' ? 'Nobody here yet. Tick "Received" in PO Orders when an item arrives, then refresh.' : 'Nothing here.'));
+  shown().forEach(o => {
+    const row = el('label', 'row' + (o.problem ? ' no' : '')), box = el('input'), mid = el('div'), right = el('div', 'r');
+    box.type = 'checkbox'; box.checked = !!ticked[o.key]; box.disabled = !!o.problem;
+    box.onchange = () => { ticked[o.key] = box.checked; buttons(); };
+    mid.append(el('b', '', o.customer || '(no name)'), el('div', 'items', (o.receipt ? o.receipt + ', ' : '') + o.shownNo),
+      el('div', 'items', o.items.map(i => i.name + (i.detail ? ` (${i.detail})` : '')).join(', ')));
+    if (o.problem) mid.append(el('div', 'items bad', o.problem + '. Fix it in PO Orders first.'));
+    else if (o.note) mid.append(el('div', 'items warn', o.note));
+    right.append(el('div', '', money(o.total)), el('div', o.balance > 0 ? 'bad' : 'ok', o.balance > 0 ? money(o.balance) + ' to pay' : 'Fully paid'));
+    row.append(box, mid, right); $('list').appendChild(row);
+  });
+  buttons();
+}
+function buttons() {
+  const n = chosen().length, can = shown().filter(o => !o.problem).length;
+  $('make').textContent = `Make ${n}`; $('make').disabled = $('view').disabled = !n;
+  $('all').textContent = n && n === can ? 'Untick all' : 'Tick all'; $('all').disabled = !can;
+}
+$('all').onclick = () => { const on = $('all').textContent === 'Tick all'; shown().forEach(o => { if (!o.problem) ticked[o.key] = on; }); draw(); };
+$('find').oninput = draw;
+$('login').onsubmit = e => { e.preventDefault(); code = $('code').value.trim(); load(); };
+async function build(list, info, preview) {
+  made = []; $('done').textContent = '';
+  let pages = '';
+  for (const r of list) {
+    const canvas = await drawReceipt(preview && !r.receipt ? { ...r, receipt: 'Preview', issued: 'Preview' } : r, info, true);
+    made.push({ canvas, file: await receiptFile(canvas, r.receipt || 'preview') });
+    const img = el('img', 'pic'), n = made.length;
+    img.src = canvas.toDataURL(); img.alt = `Receipt ${r.receipt} for ${r.customer}`; img.style.page = 'r' + n;
+    pages += `@page r${n}{size:58mm ${Math.max(59, Math.ceil(canvas.height * 48 / canvas.width) + 2)}mm;margin:0}`; // page as long as the receipt
+    $('done').appendChild(img);
+  }
+  $('pages').textContent = pages;
+  say(preview ? 'Preview only. No receipt numbers used.' : `${made.length} receipt${made.length === 1 ? '' : 's'} ready.`); show('done');
+}
+$('view').onclick = () => build(chosen(), details, true);
+$('make').onclick = async () => {
+  const keys = chosen().map(o => o.key);
+  $('make').disabled = true; say('Making receipts...');
+  try {
+    const res = await receiptAsk({ action: 'issue', code, keys });
+    if (res.error) { buttons(); return say(res.error, true); }
+    await build(res.orders, res.details, false);
+  } catch (e) { buttons(); say('Could not connect. If you try again, the receipt numbers stay the same.', true); }
+};
+$('share').textContent = onPhone() ? 'Save or print' : 'Print';
+$('share').onclick = () => onPhone()
+  ? shareReceipts(made.map(m => m.file)).catch(() => say('Sharing did not work. Use Download PDF instead.', true))
+  : window.print();
+$('pdf').onclick = () => { // one PDF, one 58mm page per receipt
+  let doc;
+  made.forEach(({ canvas }) => {
+    const h = canvas.height * 48 / canvas.width, size = [58, h + 6], way = h + 6 < 58 ? 'l' : 'p';
+    if (doc) doc.addPage(size, way); else doc = new jspdf.jsPDF({ unit: 'mm', format: size, orientation: way });
+    doc.addImage(canvas.toDataURL('image/png'), 'PNG', 5, 3, 48, h, undefined, 'FAST');
+  });
+  saveFile(doc.output('blob'), 'receipts.pdf');
+};
+$('back').onclick = () => { say(''); load(); };
+if (!RECEIPT_URL) say('Not connected yet.', true); else if (code) load(); else show('login');
+</script>
+</body>
+</html>

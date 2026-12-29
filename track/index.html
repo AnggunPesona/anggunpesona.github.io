@@ -30,6 +30,11 @@
     .track-search button:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(168,97,120,.28);}
     .track-hint{font-family:'DM Sans',sans-serif;font-size:.82rem;color:#9a8188;margin:.2rem .2rem 0;}
 
+    #receiptArea{text-align:center;font-family:'DM Sans',sans-serif}
+    .rc-link{display:block;padding:.7rem 0;border:0;background:none;font:inherit;font-weight:700;color:#6B0F1A;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+    .rc-msg{text-align:left;font-size:.88rem;color:#8a6b74}.rc-msg:empty{display:none}
+    .rc-img{display:block;width:290px;max-width:100%;margin:1rem auto;border-radius:6px;box-shadow:0 6px 20px rgba(107,15,26,.15)}
+    .rc-save{font:inherit;font-weight:700;padding:.7rem 1.4rem;margin-bottom:.8rem;border:0;border-radius:999px;background:#6B0F1A;color:#fff;cursor:pointer}
     .track-msg{margin:1.6rem 0;padding:1.1rem 1.2rem;border-radius:14px;font-family:'DM Sans',sans-serif;
       font-size:.92rem;line-height:1.5;}
     .track-msg.info{background:#fbf3f5;color:#8a6b74;border:1px solid #f0dde3;}
@@ -329,6 +334,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <script src="/script.js?v=45"></script>
+<script src="/receipt.js?v=2"></script>
 <script>
 /* ============================================================
    PRE-ORDER TRACKING  (self-contained)
@@ -578,6 +584,7 @@ async function trackLookup(){
         </div>
         ${updated ? `<div class="track-updated">Updated ${esc(updated)}</div>` : ''}
       </div>
+      <div id="receiptArea"></div>
       ${itemsHtml}
       ${etaHtml}
       ${custNoteHtml}
@@ -590,6 +597,31 @@ async function trackLookup(){
     </div>`;
 
   mountBooking(orderNo, R, slot);
+  if(!R.cancelled) mountReceipt(orderNo);
+}
+
+/* Digital receipt, one click. Order numbers are public, so it shows a first name only. */
+function mountReceipt(orderNo){
+  const area = document.getElementById('receiptArea');
+  if(!area || typeof RECEIPT_URL === 'undefined' || !RECEIPT_URL) return;
+  area.innerHTML = `<button type="button" class="rc-link">🧾 View my receipt</button><div class="rc-msg" role="status"></div>`;
+  const link = area.querySelector('.rc-link'), msg = area.querySelector('.rc-msg');
+  link.onclick = async () => {
+    link.disabled = true; msg.textContent = 'Opening your receipt…';
+    try{
+      const res = await receiptAsk({ action:'mine', order:orderNo });
+      if(res.receipt){
+        const canvas = await drawReceipt(res.receipt, res.details, false);
+        const file = await receiptFile(canvas, res.receipt.receipt);
+        area.innerHTML = `<img class="rc-img" alt="Your receipt"><button type="button" class="rc-save">Save receipt</button>`;
+        area.querySelector('img').src = canvas.toDataURL();
+        area.querySelector('button').onclick = () => shareReceipts([file]).catch(()=>{});
+        return;
+      }
+      msg.textContent = res.waiting ? 'Your receipt will be here once your order is packed 💕' : res.error;
+    }catch(err){ msg.textContent = 'Could not connect. Please try again.'; }
+    link.disabled = false;
+  };
 }
 
 /* ============================================================
