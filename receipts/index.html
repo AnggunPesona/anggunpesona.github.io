@@ -20,12 +20,13 @@ button.main{background:#6B0F1A;color:#fff}button:disabled{opacity:.45}
 label.row{display:grid;grid-template-columns:26px 1fr auto;gap:10px;background:#fff;border:1px solid #F0DDE3;border-radius:12px;padding:13px 12px;margin-bottom:8px}
 label.no{color:#777}input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:#6B0F1A}
 .items{font-size:14px;color:#6A4A55}.r{text-align:right;font-size:14px;white-space:nowrap}
+.tag{font-size:12px;font-weight:700;background:#F6E3E8;color:#6B0F1A;border-radius:99px;padding:2px 8px;margin-left:6px}.send{display:block;margin:-6px auto 26px;padding:10px 14px;font-size:14px}
 .bad{color:#B3261E}.warn{color:#8A5300}.ok{color:#2E5240}
 .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #E8D0D8;padding:12px;display:flex;gap:8px;justify-content:center}
 .bar button{flex:1;max-width:270px}
 #msg{text-align:center;padding:10px;min-height:20px}.pic{display:block;width:250px;margin:0 auto 18px;border:1px solid #E8D0D8}
 [hidden]{display:none!important}
-@media print{body{padding:0;background:#fff}header,.bar,#msg{display:none!important}main{padding:0;margin:0;max-width:none}.pic{width:48mm;margin:0 5mm;border:0;break-after:page;break-inside:avoid}.pic:last-child{break-after:auto}}
+@media print{body{padding:0;background:#fff}header,.bar,.send,#msg{display:none!important}main{padding:0;margin:0;max-width:none}.pic{width:48mm;margin:0 5mm;border:0;break-after:page;break-inside:avoid}.pic.last{break-after:auto}}
 </style>
 <style id="pages"></style>
 </head>
@@ -87,9 +88,10 @@ function draw() {
     const row = el('label', 'row' + (o.problem ? ' no' : '')), box = el('input'), mid = el('div'), right = el('div', 'r');
     box.type = 'checkbox'; box.checked = !!ticked[o.key]; box.disabled = !!o.problem;
     box.onchange = () => { ticked[o.key] = box.checked; buttons(); };
-    mid.append(el('b', '', o.customer || '(no name)'), el('div', 'items', (o.receipt ? o.receipt + ', ' : '') + o.shownNo),
+    const who = el('div'); who.append(el('b', '', o.customer || '(no name)')); if (o.stock) who.append(el('span', 'tag', 'In-stock'));
+    mid.append(who, el('div', 'items', (o.receipt ? o.receipt + ', ' : '') + o.shownNo),
       el('div', 'items', o.items.map(i => i.name + (i.detail ? ` (${i.detail})` : '')).join(', ')));
-    if (o.problem) mid.append(el('div', 'items bad', o.problem + '. Fix it in PO Orders first.'));
+    if (o.problem) mid.append(el('div', 'items bad', o.problem + '. Fix it in ' + (o.stock ? 'In-Stock Sales' : 'PO Orders') + ' first.'));
     else if (o.note) mid.append(el('div', 'items warn', o.note));
     right.append(el('div', '', money(o.total)), el('div', o.balance > 0 ? 'bad' : 'ok', o.balance > 0 ? money(o.balance) + ' to pay' : 'Fully paid'));
     row.append(box, mid, right); $('list').appendChild(row);
@@ -114,7 +116,23 @@ async function build(list, info, preview) {
     img.src = canvas.toDataURL(); img.alt = `Receipt ${r.receipt} for ${r.customer}`; img.style.page = 'r' + n;
     pages += `@page r${n}{size:58mm ${Math.max(59, Math.ceil(canvas.height * 48 / canvas.width) + 2)}mm;margin:0}`; // page as long as the receipt
     $('done').appendChild(img);
+    if (!preview || r.receipt) { // the pretty version, to send by WhatsApp
+      const send = el('button', 'send', "Send customer's copy");
+      let file; // kept, because some phones need a second tap once the picture is ready
+      send.onclick = async () => {
+        send.disabled = true;
+        try {
+          file = file || await receiptFile(await drawReceipt(r, info, false), r.receipt);
+          await shareReceipts([file]); send.textContent = "Send customer's copy";
+        } catch (e) {
+          if (file) send.textContent = 'Ready, tap again to send'; else say('Could not make the picture. Please try again.', true);
+        }
+        send.disabled = false;
+      };
+      $('done').appendChild(send);
+    }
   }
+  const pics = $('done').querySelectorAll('.pic'); if (pics.length) pics[pics.length - 1].classList.add('last');
   $('pages').textContent = pages;
   say(preview ? 'Preview only. No receipt numbers used.' : `${made.length} receipt${made.length === 1 ? '' : 's'} ready.`); show('done');
 }
