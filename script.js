@@ -212,9 +212,10 @@ function findProductBySlug(slug, source) {
   const products = source === 'preorders' ? poProducts : isProducts;
   const decodedSlug = decodeURIComponent(slug);
   for (let i = 0; i < products.length; i++) {
-    if (slugify(products[i].name) === decodedSlug) return i;
+    if (slugify(products[i].name) === decodedSlug && !products[i].gone) return i;
   }
-  return -1;
+  // Only sold-out ones have this name: still open it, shown as sold out
+  return products.findIndex(p => slugify(p.name) === decodedSlug);
 }
 
 /* Listen for browser back/forward */
@@ -419,6 +420,13 @@ function toggleNav() { document.getElementById('navLinks').classList.toggle('ope
 /* ============================================================
    SHEETS + DRIVE
    ============================================================ */
+/* Blank headings confuse the CSV reader (it can swallow the first product), so name them. */
+function nameBlankHeadings(csv) {
+  const end = csv.indexOf('\n');
+  const head = end < 0 ? csv : csv.slice(0, end);
+  let n = 0;
+  return head.replace(/(^|,)""(?=,|\r|$)/g, (m, c) => `${c}"_blank${++n}"`) + (end < 0 ? '' : csv.slice(end));
+}
 async function fetchSheet(id, gid) {
   const url = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&gid=${gid}`;
   const res = await fetch(url);
@@ -426,7 +434,7 @@ async function fetchSheet(id, gid) {
   const csv = await res.text();
   if (csv.toLowerCase().includes('<!doctype html>')) throw new Error('Sheet is private — share as "Anyone with the link can view"');
   return new Promise((resolve, reject) => {
-    Papa.parse(csv, { header: true, skipEmptyLines: true, transformHeader: h => h.trim(), complete: r => resolve(r.data), error: e => reject(e) });
+    Papa.parse(nameBlankHeadings(csv), { header: true, skipEmptyLines: true, transformHeader: h => h.trim(), complete: r => resolve(r.data), error: e => reject(e) });
   });
 }
 
@@ -438,7 +446,7 @@ async function fetchSheetByName(id, sheetName) {
   const csv = await res.text();
   if (csv.toLowerCase().includes('<!doctype html>')) throw new Error('Sheet is private — share as "Anyone with the link can view"');
   return new Promise((resolve, reject) => {
-    Papa.parse(csv, { header: true, skipEmptyLines: true, transformHeader: h => h.trim(), complete: r => resolve(r.data), error: e => reject(e) });
+    Papa.parse(nameBlankHeadings(csv), { header: true, skipEmptyLines: true, transformHeader: h => h.trim(), complete: r => resolve(r.data), error: e => reject(e) });
   });
 }
 
@@ -575,8 +583,10 @@ async function loadArrivals() {
   } catch (e) { console.warn('Arrivals: pre-order lookup failed', e); }
   try {
     const rows = await fetchSheet(CONFIG.INSTOCK_SHEET_ID, CONFIG.INSTOCK_SHEET_GID);
-    arrivalIs = rows.map(r => ({ name: nameOf(r), sizes: (r['Sizes'] || '').trim(), photo: firstPhoto(r) }))
-      .filter(p => p.name && !/\b(booked|sold)\b/i.test(p.name));
+    arrivalIs = rows.map(r => {
+      const stock = applySold(r['Colors'], (r['Sizes'] || '').trim(), r['Sold (auto)']);
+      return { name: nameOf(r), sizes: stock.left, photo: firstPhoto(r), gone: stock.gone };
+    }).filter(p => p.name && !p.gone && !/\b(booked|sold)\b/i.test(p.name));
   } catch (e) { console.warn('Arrivals: in-stock lookup failed', e); arrivalIs = []; }
 }
 
@@ -1234,6 +1244,40 @@ function renderPreorders() {
 /* ============================================================
    IN-STOCKS
    ============================================================ */
+/* Takes sold pairs out of a product. "sold" is the "Sold (auto)" column, filled in by the
+   2027 tracker when a sale is logged, e.g. "Brown: 35 | Silver: 37" ("Olive:" = no sizes).
+   Sold sizes stay visible but crossed out; gone = nothing left, so the card is hidden. */
+function applySold(colors, sizes, sold) {
+  sizes = sizes || '';
+  const same = { sizes, left: sizes, soldColours: [], gone: false };
+  if (!(sold || '').trim()) return same;
+  const key = s => String(s || '').trim().toLowerCase();
+  const list = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+  const soldMap = {};
+  sold.split('|').forEach(part => {
+    const [c, z] = part.split(':');
+    if (key(c)) soldMap[key(c)] = list(z).map(key);
+  });
+  const v = parseSizeVariants(sizes);
+  const colourList = v.isVariant ? Object.keys(v.map).filter(c => c !== '*') : list(colors);
+  const names = colourList.length ? colourList : ['Any'];
+  const hasSizes = v.isVariant || v.map['*'].length > 0;
+  const soldColours = [], leftMap = {};
+  names.forEach(c => {
+    const all = v.isVariant ? v.map[c] : v.map['*'];
+    const s = soldMap[key(c)];
+    leftMap[c] = s ? all.filter(z => !s.includes(key(z))) : all;
+    if (hasSizes ? !leftMap[c].length : !!s) soldColours.push(c);
+  });
+  const text = o => Object.entries(o).map(([c, z]) => `${c}: ${z.join(', ')}`).join(' | ');
+  return {
+    sizes: hasSizes ? text({ '*': variantFullSizes(v), ...leftMap }) : sizes,
+    left:  hasSizes ? text(leftMap) : sizes,
+    soldColours,
+    gone: soldColours.length === names.length,
+  };
+}
+
 async function loadInstocks() {
   isLoaded = true;
   const $load  = document.getElementById('is-loading');
@@ -1260,7 +1304,11 @@ async function loadInstocks() {
         colors: r['Colors'] || '',
         sizes: r['Sizes'] || '',
         sizeChart: r['Size Chart'] || '',
-      }));
+        sold: r['Sold (auto)'] || '',
+      })).map(p => {
+        const stock = applySold(p.colors, p.sizes, p.sold);
+        return { ...p, sizes: stock.sizes, soldColours: stock.soldColours, gone: stock.gone };
+      });
     } catch(e) {
       isProducts = DEMO_INSTOCKS;
       $demo.style.display = 'block';
@@ -1291,15 +1339,16 @@ function renderInstocks() {
   const $grid       = document.getElementById('is-grid');
   const $empty      = document.getElementById('is-empty');
   if (!$grid || !$filterBar) return; // partial was swapped out
+  const available = isProducts.filter(p => !p.gone);   // fully sold items come off the page
 
-  if (!isProducts.length) {
+  if (!available.length) {
     $grid.innerHTML = ''; $empty.style.display = 'block';
     $filterBar.style.display = 'none';
     return;
   }
   $empty.style.display = 'none';
 
-  const cats = [...new Set(isProducts.flatMap(p => parseCats(p.category)))];
+  const cats = [...new Set(available.flatMap(p => parseCats(p.category)))];
   const orderedCats = [...cats].sort((a, b) => a.localeCompare(b));
   if (orderedCats.length > 1) {
     $filterBar.style.display = 'flex';
@@ -1309,7 +1358,7 @@ function renderInstocks() {
     $catRow.style.display = 'none';
   }
 
-  const brands = [...new Set(isProducts.map(p => p.brand).filter(Boolean))].sort();
+  const brands = [...new Set(available.map(p => p.brand).filter(Boolean))].sort();
   if (brands.length > 1) {
     $filterBar.style.display = 'flex';
     $brandRow.style.display = 'block';
@@ -1319,7 +1368,7 @@ function renderInstocks() {
   }
 
   /* Populate size chips from all products' sizes */
-  const allSizes = sortSizes([...new Set(isProducts.flatMap(p => getProductSizes(p)))]);
+  const allSizes = sortSizes([...new Set(available.flatMap(p => getProductSizes(p)))]);
   if ($sizeRow && $sizeChips) {
     if (allSizes.length > 0) {
       $filterBar.style.display = 'flex';
@@ -1332,7 +1381,7 @@ function renderInstocks() {
 
   updateFilterCount('is');
 
-  const list = isProducts.filter(p =>
+  const list = available.filter(p =>
     matchesCat(p, filter) &&
     (brandFilter.length === 0 || brandFilter.includes(p.brand)) &&
     matchesSize(p, sizeFilter)
@@ -1422,13 +1471,13 @@ function renderDetail(index, source) {
   const price = fmtPrice(p.price);
   const wa = `https://wa.me/${CONFIG.WHATSAPP}`;
   const ig = `https://instagram.com/${CONFIG.INSTAGRAM}`;
-  window._waCtx = { isPreorder, name: p.name, price, wa };
-  const ctaLabel = isPreorder ? 'Pre-order via WhatsApp' : 'Order via WhatsApp';
+  window._waCtx = { isPreorder, name: p.name, price, wa, gone: p.gone };
+  const ctaLabel = p.gone ? 'Sold out · Ask us on WhatsApp' : isPreorder ? 'Pre-order via WhatsApp' : 'Order via WhatsApp';
 
   const sizeVariants = parseSizeVariants(p.sizes);
   const colourList = (p.colors || '').split(',').map(c => c.trim()).filter(Boolean);
   // A colour listed in the Sizes cell with no sizes after it is sold out
-  const colourSoldOut = c => sizeVariants.isVariant && sizeVariants.map[c] && !sizeVariants.map[c].length;
+  const colourSoldOut = c => (p.soldColours || []).includes(c) || sizeVariants.isVariant && sizeVariants.map[c] && !sizeVariants.map[c].length;
   const coloursHtml = colourList.length ? `
     <div class="detail-section-label">Available Colours</div>
     <div class="colour-swatches" id="colour-swatches">
@@ -1476,7 +1525,7 @@ function renderDetail(index, source) {
         <a id="wa-cta-btn" href="${wa}" target="_blank" class="btn btn-whatsapp">${ctaLabel}</a>
         <a href="${ig}" target="_blank" class="btn btn-instagram">DM on Instagram</a>
       </div>
-      <p class="detail-cta-note">${isPreorder ? 'select your preferred colour and size above, then tap to order — we\'ll confirm availability!' : 'select your preferred colour and size above, then tap to order — we\'ll assist you from there!'}</p>
+      <p class="detail-cta-note">${p.gone ? 'this one is sold out. message us and we\'ll help you find something similar!' : isPreorder ? 'select your preferred colour and size above, then tap to order — we\'ll confirm availability!' : 'select your preferred colour and size above, then tap to order — we\'ll assist you from there!'}</p>
     </div>`;
 
   showPage('detail');
@@ -1536,6 +1585,7 @@ function buildWaLink() {
   const size   = document.querySelector('.size-btn.selected')?.textContent?.trim() || '';
   const lines = [ctx.isPreorder
     ? `Hi Anggun Pesona! I'd like to pre-order 🛍️`
+    : ctx.gone ? `Hi Anggun Pesona! I saw this is sold out. Will you have it again?`
     : `Hi Anggun Pesona! I'd like to order ⚡`,
     ``,
     `Product: ${ctx.name}`];
