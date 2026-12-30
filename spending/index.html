@@ -113,22 +113,24 @@ function clearForm() {
 }
 Object.entries(AUTO).forEach(([f, a]) => { $(f).oninput = () => { $(f).dataset.typed = '1'; $(a).hidden = true; }; });
 
-async function shrink(file) { // big enough to read, small enough to send quickly
+async function shrink(file) { // a big one for reading the words, a small one to keep
   const url = URL.createObjectURL(file), img = new Image();
   try { img.src = url; await img.decode(); } finally { URL.revokeObjectURL(url); }
-  const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
-  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.82);
+  return [[1800, 0.82], [1200, 0.6]].map(([side, quality]) => {
+    const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', quality);
+  });
 }
 $('file').onchange = async () => {
   const file = $('file').files[0]; if (!file) return;
   const turn = ++reading; say('');
-  try { photo = await shrink(file); } catch (e) { return say('That picture could not be opened. Try another one.', true); }
+  let big; try { [big, photo] = await shrink(file); } catch (e) { return say('That picture could not be opened. Try another one.', true); }
   Object.entries(AUTO).forEach(([f, a]) => { if (!$(a).hidden) { $(a).hidden = true; $(f).value = f === 'date' ? today() : ''; } }); // from an earlier photo
   snapText('Reading the receipt...', 'You can fill in the rest meanwhile.');
   try {
-    const got = await ask({ action: 'read', photo }); if (turn !== reading) return;
+    const got = await ask({ action: 'read', photo: big }); if (turn !== reading) return;
     let n = 0;
     Object.entries(AUTO).forEach(([f, a]) => {
       if (!got[f] || $(f).dataset.typed) return;
