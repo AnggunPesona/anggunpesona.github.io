@@ -112,6 +112,12 @@
       letter-spacing:.08em;text-transform:uppercase;color:#a2566f;}
     .track-cnote-text{display:block;font-family:'DM Sans',sans-serif;font-size:.86rem;line-height:1.5;color:#5a434b;
       margin-top:.2rem;white-space:pre-line;overflow-wrap:anywhere;}
+    .track-cnote-body{flex:1;min-width:0;}
+    .track-cnote-photos{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.6rem;}
+    .track-cnote-photos a{display:block;flex:1 1 190px;max-width:300px;border-radius:10px;overflow:hidden;
+      border:1px solid #efdcc6;background:#fff;line-height:0;}
+    .track-cnote-photos img{width:100%;height:auto;display:block;}
+    .track-cnote-tip{display:block;font-family:'DM Sans',sans-serif;font-size:.7rem;color:#a58c93;margin-top:.45rem;}
     .track-note{display:flex;gap:.55rem;margin-top:1.3rem;padding:.9rem 1rem;border-radius:12px;
       background:#faf4f6;border:1px solid #f0e2e6;font-family:'DM Sans',sans-serif;font-size:.82rem;
       line-height:1.5;color:#8a6b74;}
@@ -452,6 +458,16 @@ function col(row, names){
 
 function esc(s){return (s||'').toString().replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
+// Customer Note photos: a Google Drive photo link pasted in the note shows as the photo itself.
+// Only Drive file links count; anything else stays as plain text.
+const NOTE_PHOTO_RE = /https:\/\/(?:drive\.google\.com\/(?:file\/(?:u\/\d+\/)?d\/|(?:open|uc|thumbnail)\?(?:[^\s"<>]*&)?id=)|lh3\.googleusercontent\.com\/d\/)([\w-]{20,})[^\s"<>,]*/g;
+function custNoteParts(notes){
+  const photos = [];
+  const text = notes.map(n=>n.replace(NOTE_PHOTO_RE,(m,id)=>{ if(!photos.includes(id)) photos.push(id); return ''; })
+    .split('\n').map(l=>l.trim()).filter(Boolean).join('\n')).filter(Boolean);
+  return { text:[...new Set(text)].join('\n'), photos };
+}
+
 async function trackLookup(){
   const box   = document.getElementById('trackResult');
   const raw   = document.getElementById('trackInput').value.trim();
@@ -571,9 +587,12 @@ async function trackLookup(){
     : '';
 
   // Hidden once the order is collected / delivered, so an old note never lingers.
-  const custNoteHtml = (custNotes.length && !R.done)
+  const cn = custNoteParts(custNotes);
+  const custNoteHtml = ((cn.text || cn.photos.length) && !R.done)
     ? `<div class="track-cnote"><span class="track-cnote-ic" aria-hidden="true">💌</span>
-         <span><span class="track-cnote-label">Note from Anggun Pesona</span><span class="track-cnote-text">${esc(custNotes.join('\n'))}</span></span></div>`
+         <div class="track-cnote-body"><span class="track-cnote-label">Note from Anggun Pesona</span>${cn.text ? `<span class="track-cnote-text">${esc(cn.text)}</span>` : ''}${cn.photos.length ? `
+         <div class="track-cnote-photos">${cn.photos.map((id,i)=>`<a href="https://lh3.googleusercontent.com/d/${id}=w1600" target="_blank" rel="noopener"><img src="https://lh3.googleusercontent.com/d/${id}=w800" alt="Photo ${i+1} for your order" onerror="this.parentNode.remove()"></a>`).join('')}</div>
+         <span class="track-cnote-tip">Tap a photo to see it bigger</span>` : ''}</div></div>`
     : '';
 
   box.innerHTML = `
