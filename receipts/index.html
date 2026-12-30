@@ -40,6 +40,7 @@ label.no{color:#777}input[type=checkbox]{width:22px;height:22px;margin:0;accent-
   </form>
   <section id="pick" hidden>
     <input type="search" id="find" placeholder="Find a customer">
+    <div class="tabs" id="batches" aria-label="Batch"></div>
     <div class="tabs" id="tabs"></div>
     <div id="list"></div>
   </section>
@@ -53,7 +54,7 @@ label.no{color:#777}input[type=checkbox]{width:22px;height:22px;margin:0;accent-
 <script>
 const $ = id => document.getElementById(id);
 const money = n => 'B$' + n.toFixed(2);
-let code = localStorage.getItem('rcCode') || '', orders = [], ticked = {}, tab = 'ready', made = [], details = {};
+let code = localStorage.getItem('rcCode') || '', orders = [], ticked = {}, tab = 'ready', batch = '', made = [], details = {};
 const tabOf = o => o.receipt ? 'printed' : o.ready ? 'ready' : 'waiting';
 const say = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; };
 const show = part => {
@@ -70,10 +71,12 @@ async function load() {
     localStorage.setItem('rcCode', code);
     orders = res.orders; details = res.details; ticked = {};
     orders.forEach(o => { if (tabOf(o) === 'ready' && !o.problem) ticked[o.key] = true; });
-    say(''); show('pick'); draw();
+    show('pick'); draw(); say(res.trouble || '', true);
   } catch (e) { say('Could not connect. Check your internet and refresh.', true); }
 }
-const inView = () => orders.filter(o => (o.customer + ' ' + o.shownNo + ' ' + o.receipt).toLowerCase().includes($('find').value.trim().toLowerCase()));
+const BATCH = { Dec26: 'December', Jan27: 'January', Feb27: 'February', Mar27: 'March', Apr27: 'April', May27: 'May', Jun27: 'June', Jul27: 'July', Aug27: 'August', Sep27: 'September', Oct27: 'October', Nov27: 'November', Dec27: 'December 2027' };
+const batchOf = o => (o.cycle || '').slice(0, 5);
+const inView = () => orders.filter(o => (!batch || batchOf(o) === batch) && (o.customer + ' ' + o.shownNo + ' ' + o.receipt).toLowerCase().includes($('find').value.trim().toLowerCase()));
 const shown = () => inView().filter(o => tabOf(o) === tab);
 const chosen = () => shown().filter(o => ticked[o.key]);
 function draw() {
@@ -81,6 +84,12 @@ function draw() {
   [['ready', 'Ready'], ['waiting', 'Not arrived'], ['printed', 'Printed']].forEach(([id, name]) => {
     const b = el('button', tab === id ? 'on' : '', `${name} (${inView().filter(o => tabOf(o) === id).length})`);
     b.onclick = () => { tab = id; draw(); }; $('tabs').appendChild(b);
+  });
+  const batches = [...new Set(orders.map(batchOf))].filter(b => BATCH[b]).sort((a, b) => Object.keys(BATCH).indexOf(a) - Object.keys(BATCH).indexOf(b));
+  $('batches').textContent = ''; $('batches').hidden = batches.length < 2;
+  [['', 'All'], ...batches.map(b => [b, BATCH[b]])].forEach(([id, name]) => {
+    const b = el('button', batch === id ? 'on' : '', name); b.setAttribute('aria-pressed', batch === id);
+    b.onclick = () => { batch = id; draw(); }; $('batches').appendChild(b);
   });
   $('list').textContent = '';
   if (!shown().length) $('list').appendChild(el('p', 'items', tab === 'ready' ? 'Nobody here yet. Tick "Received" in PO Orders when an item arrives, then refresh.' : 'Nothing here.'));
@@ -91,7 +100,7 @@ function draw() {
     const who = el('div'); who.append(el('b', '', o.customer || '(no name)')); if (o.stock) who.append(el('span', 'tag', 'In-stock'));
     mid.append(who, el('div', 'items', (o.receipt ? o.receipt + ', ' : '') + o.shownNo),
       el('div', 'items', o.items.map(i => i.name + (i.detail ? ` (${i.detail})` : '')).join(', ')));
-    if (o.problem) mid.append(el('div', 'items bad', o.problem + '. Fix it in ' + (o.stock ? 'In-Stock Sales' : 'PO Orders') + ' first.'));
+    if (o.problem) mid.append(el('div', 'items bad', o.problem + '. Fix it in ' + (o.place || (o.stock ? 'In-Stock Sales' : 'PO Orders')) + ' first.'));
     else if (o.note) mid.append(el('div', 'items warn', o.note));
     right.append(el('div', '', money(o.total)), el('div', o.balance > 0 ? 'bad' : 'ok', o.balance > 0 ? money(o.balance) + ' to pay' : 'Fully paid'));
     row.append(box, mid, right); $('list').appendChild(row);
