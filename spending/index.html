@@ -33,6 +33,8 @@ input:focus-visible,button:focus-visible,.snap:focus-within{outline:2px solid #6
 .r{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid #F0E3E1}.r span{color:#6D5557;white-space:nowrap}.r b{text-align:right;overflow-wrap:anywhere}.r.t{border:0}.r.t b{font-size:21px;color:#6B1A20}
 .sum{display:flex;justify-content:space-between;align-items:center;background:#F6E6E6;border-radius:14px;padding:13px 16px;margin:18px 0 2px}.sum b{font-size:22px;color:#6B1A20}
 .li{display:flex;justify-content:space-between;gap:12px;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;border-bottom:1px solid #F0E3E1;padding:13px 2px}.li>b{white-space:nowrap}
+.who{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
+#long{border:0;background:none;color:#6B1A20;font:inherit;font-size:14px;text-decoration:underline;width:100%;padding:12px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -40,9 +42,11 @@ input:focus-visible,button:focus-visible,.snap:focus-within{outline:2px solid #6
 <main>
   <form id="login" hidden>
     <h1>Spending</h1>
-    <p>Type your passcode. You will find it in your accounting sheet, under Spending &gt; Open my spending page. This phone will remember it.</p>
-    <input id="code" autocapitalize="none" autocomplete="off" spellcheck="false" aria-label="Passcode">
+    <p>Type your 6-number PIN. You only need it once here. If your phone offers to save it, tap Save.</p>
+    <input type="text" class="who" name="username" value="Anggun spending" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+    <input type="password" id="code" name="password" inputmode="numeric" autocomplete="current-password" autocapitalize="none" spellcheck="false" placeholder="PIN" aria-label="PIN">
     <button class="big">Open</button>
+    <p><button type="button" id="long">Use the long passcode instead</button></p>
   </form>
   <form id="add" hidden novalidate>
     <h1>Add spending</h1>
@@ -70,6 +74,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const nice = d => d ? `${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)} ${d.slice(0, 4)}` : '';
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Brunei' }).format(new Date());
 const FROM = ['BIBD', 'Cash', 'My own money'], FIRST = ['Lunch & meals', 'Pop-up & events', 'Packaging', 'Runner & delivery'];
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); // asks the browser not to clear the sign-in
 let code = localStorage.getItem('spCode') || '', list = [], types = [], photo = '', type = '', from = '', more = false, id = '', reading = 0;
 
 const say = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; };
@@ -81,7 +86,7 @@ function show(part) {
 }
 async function ask(body) {
   let res;
-  try { res = await (await fetch(SPEND_URL, { method: 'POST', body: JSON.stringify({ ...body, code }) })).json(); }
+  try { res = await (await fetch(SPEND_URL, { method: 'POST', body: JSON.stringify({ code, ...body }) })).json(); }
   catch (e) { throw new Error('Could not connect. Check your internet and try again.'); }
   if (res.error && /passcode/.test(res.error)) { localStorage.removeItem('spCode'); show('login'); }
   if (res.error) throw new Error(res.error);
@@ -183,7 +188,17 @@ function all() {
 }
 $('tAdd').onclick = () => show('add');
 $('tAll').onclick = async () => { all(); try { await load(); if (!$('all').hidden) all(); } catch (e) { say(e.message, true); } };
-$('login').onsubmit = async e => { e.preventDefault(); code = $('code').value.trim(); say('Opening...'); try { await load(); clearForm(); show('add'); } catch (err) { say(err.message, true); } };
+$('long').onclick = () => { $('code').inputMode = 'text'; $('code').placeholder = 'Long passcode'; $('code').setAttribute('aria-label', 'Long passcode'); $('long').hidden = true; $('code').value = ''; $('code').focus(); };
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  const typed = $('code').value.trim();
+  if (!typed) return say('Type your PIN first.', true);
+  code = typed; say('Opening...');
+  try {
+    if (/^\d{1,8}$/.test(typed)) code = (await ask({ action: 'pin', pin: typed, code: '' })).code;
+    await load(); clearForm(); show('add');
+  } catch (err) { $('code').value = ''; say(err.message, true); }
+};
 (async () => {
   if (!SPEND_URL) return say('Not connected yet.', true);
   if (!code) return show('login');

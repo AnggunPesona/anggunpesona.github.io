@@ -12,7 +12,7 @@ body{margin:0;font:16px/1.4 "DM Sans",Arial,sans-serif;color:#2B0A12;background:
 header{padding:20px 16px 8px;text-align:center}
 h1{font:400 44px/1 Italianno,cursive;color:#6B0F1A;margin:0}
 main{max-width:560px;margin:0 auto;padding:0 12px}
-input[type=text],input[type=search]{width:100%;font:inherit;padding:13px 14px;border:1px solid #D9BFC8;border-radius:10px;background:#fff;margin:8px 0}
+input[type=text],input[type=password],input[type=search]{width:100%;font:inherit;padding:13px 14px;border:1px solid #D9BFC8;border-radius:10px;background:#fff;margin:8px 0}
 button{font:inherit;font-weight:700;border-radius:10px;padding:13px 16px;border:1px solid #6B0F1A;background:#fff;color:#6B0F1A}
 button.main{background:#6B0F1A;color:#fff}button:disabled{opacity:.45}
 .tabs{display:flex;gap:6px;margin:8px 0}.tabs button{flex:1;font-size:14px;font-weight:500;padding:10px 4px;border-color:#E8D0D8;color:#4A2030}
@@ -25,6 +25,8 @@ label.no{color:#777}input[type=checkbox]{width:22px;height:22px;margin:0;accent-
 .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #E8D0D8;padding:12px;display:flex;gap:8px;justify-content:center}
 .bar button{flex:1;max-width:270px}
 #msg{text-align:center;padding:10px;min-height:20px}.pic{display:block;width:250px;margin:0 auto 18px;border:1px solid #E8D0D8}
+.who{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
+#long{border:0;background:none;font-weight:500;font-size:14px;text-decoration:underline;width:100%}
 [hidden]{display:none!important}
 @media print{body{padding:0;background:#fff}header,.bar,.send,#msg{display:none!important}main{padding:0;margin:0;max-width:none}.pic{width:48mm;margin:0 5mm;border:0;break-after:page;break-inside:avoid}.pic.last{break-after:auto}}
 </style>
@@ -34,9 +36,11 @@ label.no{color:#777}input[type=checkbox]{width:22px;height:22px;margin:0;accent-
 <header><h1>Receipts</h1></header>
 <main>
   <form id="login" hidden>
-    <p>Type your passcode. You will find it in your tracker, under Receipts &gt; Open my receipts page.</p>
-    <input type="text" id="code" autocapitalize="none" autocomplete="off" aria-label="Passcode">
+    <p>Type your 6-number PIN. You only need it once here. If your phone offers to save it, tap Save.</p>
+    <input type="text" class="who" name="username" value="Anggun receipts" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+    <input type="password" id="code" name="password" inputmode="numeric" autocomplete="current-password" autocapitalize="none" spellcheck="false" placeholder="PIN" aria-label="PIN">
     <button class="main" style="width:100%">Open</button>
+    <p><button type="button" id="long">Use the long passcode instead</button></p>
   </form>
   <section id="pick" hidden>
     <input type="search" id="find" placeholder="Find a customer">
@@ -54,6 +58,7 @@ label.no{color:#777}input[type=checkbox]{width:22px;height:22px;margin:0;accent-
 <script>
 const $ = id => document.getElementById(id);
 const money = n => 'B$' + n.toFixed(2);
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); // asks the browser not to clear the sign-in
 let code = localStorage.getItem('rcCode') || '', orders = [], ticked = {}, tab = 'ready', batch = '', made = [], details = {};
 const tabOf = o => o.receipt ? 'printed' : o.ready ? 'ready' : 'waiting';
 const say = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; };
@@ -114,7 +119,22 @@ function buttons() {
 }
 $('all').onclick = () => { const on = $('all').textContent === 'Tick all'; shown().forEach(o => { if (!o.problem) ticked[o.key] = on; }); draw(); };
 $('find').oninput = draw;
-$('login').onsubmit = e => { e.preventDefault(); code = $('code').value.trim(); load(); };
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  const typed = $('code').value.trim();
+  if (!typed) return say('Type your PIN first.', true);
+  code = typed;
+  if (/^\d{1,8}$/.test(typed)) {
+    say('Opening...');
+    try {
+      const res = await receiptAsk({ action: 'pin', pin: typed });
+      if (res.error) { $('code').value = ''; return say(res.error, true); }
+      code = res.code;
+    } catch (err) { return say('Could not connect. Check your internet and try again.', true); }
+  }
+  load();
+};
+$('long').onclick = () => { $('code').inputMode = 'text'; $('code').placeholder = 'Long passcode'; $('code').setAttribute('aria-label', 'Long passcode'); $('long').hidden = true; $('code').value = ''; $('code').focus(); };
 async function build(list, info, preview) {
   made = []; $('done').textContent = '';
   let pages = '';
