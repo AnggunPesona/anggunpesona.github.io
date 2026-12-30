@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-title" content="Spending">
+<title>Spending</title>
+<link rel="apple-touch-icon" href="/spending/icon.png"><link rel="icon" href="/spending/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 "DM Sans",Arial,sans-serif;color:#2B1214;background:#FFFBF6}
+main{max-width:480px;margin:0 auto;padding:22px 18px 110px}
+h1{font-size:25px;margin:0 0 16px;color:#6B1A20}
+label,.lab{display:flex;justify-content:space-between;font-size:14px;color:#6D5557;margin:15px 0 6px}
+input:not([type=file]){width:100%;font:inherit;font-size:17px;color:inherit;padding:12px 14px;border:1.5px solid #E4D2D2;border-radius:12px;background:#fff;min-height:49px;-webkit-appearance:none;appearance:none}
+input:focus-visible,button:focus-visible,.snap:focus-within{outline:2px solid #6B1A20;outline-offset:2px}
+.money{position:relative}.money span{position:absolute;left:14px;top:9px;font-size:26px;font-weight:700}.money input{font-size:26px;font-weight:700;padding:7px 14px 7px 56px}
+.auto{color:#2F6B4F;font-size:13px}
+.snap{position:relative;display:flex;gap:14px;align-items:center;justify-content:flex-start;border:1.5px dashed #C9A5A8;border-radius:14px;padding:14px;background:#fff;color:inherit;font-size:16px;margin:0;cursor:pointer}
+.snap.has{border-style:solid;border-color:#E4D2D2}.snap input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.snap img{width:72px;height:92px;object-fit:cover;border-radius:6px;border:1px solid #DDD0CC}.snap b,.li b{display:block}small{color:#6D5557;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{font:inherit;font-size:15px;color:inherit;border:1.5px solid #E4D2D2;border-radius:99px;padding:9px 14px;background:#fff}
+.chips button[aria-pressed=true]{background:#6B1A20;color:#fff;border-color:#6B1A20}
+.big{display:block;width:100%;font:inherit;font-weight:700;font-size:18px;background:#6B1A20;color:#fff;border:1.5px solid #6B1A20;border-radius:14px;padding:14px;margin-top:22px;text-align:center;text-decoration:none}
+.big.line{background:none;color:#6B1A20}.big+.big{margin-top:10px}.big:disabled{opacity:.5}
+#msg{min-height:22px;margin-top:12px;text-align:center}.bad{color:#B3261E}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid #EBDCDA;padding:8px 14px calc(8px + env(safe-area-inset-bottom));gap:8px;justify-content:center}
+.tabs button{flex:1;max-width:230px;font:inherit;font-weight:700;border:0;border-radius:10px;background:none;color:#6D5557;padding:12px}.tabs button[aria-pressed=true]{background:#F6E6E6;color:#6B1A20}
+.logo{display:block;width:130px;margin:0 auto 8px}.pv{text-align:center;letter-spacing:3px;font-size:13px;margin:0 0 14px}
+.shot{display:block;max-width:190px;max-height:240px;margin:0 auto 14px;border:1px solid #DDD0CC;border-radius:4px;box-shadow:0 2px 8px #0002}
+.r{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid #F0E3E1}.r span{color:#6D5557;white-space:nowrap}.r b{text-align:right;overflow-wrap:anywhere}.r.t{border:0}.r.t b{font-size:21px;color:#6B1A20}
+.sum{display:flex;justify-content:space-between;align-items:center;background:#F6E6E6;border-radius:14px;padding:13px 16px;margin:18px 0 2px}.sum b{font-size:22px;color:#6B1A20}
+.li{display:flex;justify-content:space-between;gap:12px;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;border-bottom:1px solid #F0E3E1;padding:13px 2px}.li>b{white-space:nowrap}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <form id="login" hidden>
+    <h1>Spending</h1>
+    <p>Type your passcode. You will find it in your accounting sheet, under Spending &gt; Open my spending page. This phone will remember it.</p>
+    <input id="code" autocapitalize="none" autocomplete="off" spellcheck="false" aria-label="Passcode">
+    <button class="big">Open</button>
+  </form>
+  <form id="add" hidden novalidate>
+    <h1>Add spending</h1>
+    <label class="snap" id="snap"><img id="thumb" alt="" hidden><span><b id="snapA"></b><small id="snapB"></small></span><input type="file" id="file" accept="image/*" aria-label="Receipt photo"></label>
+    <label for="amount">How much <span class="auto" id="aAmount" hidden>read from photo</span></label>
+    <div class="money"><span>B$</span><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
+    <label for="what">What for</label><input id="what" autocomplete="off" maxlength="120" placeholder="e.g. Lunch after workshop">
+    <label for="ref">Receipt no. <span class="auto" id="aRef" hidden>read from photo</span></label><input id="ref" autocomplete="off" maxlength="60" placeholder="Leave empty if there is none">
+    <div class="lab">Type</div><div class="chips" id="types"></div>
+    <div class="lab">Paid from</div><div class="chips" id="froms"></div>
+    <label for="date">Date <span class="auto" id="aDate" hidden>read from photo</span></label><input type="date" id="date">
+    <button class="big" id="save">Save</button>
+  </form>
+  <section id="one" hidden></section>
+  <section id="all" hidden></section>
+  <div id="msg" role="status"></div>
+</main>
+<nav class="tabs" id="tabs" hidden><button id="tAdd">Add spending</button><button id="tAll">My spending</button></nav>
+<script>
+const SPEND_URL = 'https://script.google.com/macros/s/AKfycbxc_BynvtU718gWks4IGEuam7eBwkAQUJMgg0b4Qb0Vlzwq9toLmkmS52lxr92x4ZZu1g/exec'; // the web app in the accounting sheet
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const money = n => 'B$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const nice = d => d ? `${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)} ${d.slice(0, 4)}` : '';
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Brunei' }).format(new Date());
+const FROM = ['BIBD', 'Cash', 'My own money'], FIRST = ['Lunch & meals', 'Pop-up & events', 'Packaging', 'Runner & delivery'];
+let code = localStorage.getItem('spCode') || '', list = [], types = [], photo = '', type = '', from = '', more = false, id = '', reading = 0;
+
+const say = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; };
+function show(part) {
+  ['login', 'add', 'one', 'all'].forEach(p => { $(p).hidden = p !== part; });
+  $('tabs').hidden = part === 'login';
+  $('tAdd').setAttribute('aria-pressed', part === 'add'); $('tAll').setAttribute('aria-pressed', part === 'all');
+  say(''); window.scrollTo(0, 0);
+}
+async function ask(body) {
+  let res;
+  try { res = await (await fetch(SPEND_URL, { method: 'POST', body: JSON.stringify({ ...body, code }) })).json(); }
+  catch (e) { throw new Error('Could not connect. Check your internet and try again.'); }
+  if (res.error && /passcode/.test(res.error)) { localStorage.removeItem('spCode'); show('login'); }
+  if (res.error) throw new Error(res.error);
+  return res;
+}
+async function load() {
+  const res = await ask({ action: 'list' });
+  localStorage.setItem('spCode', code); list = res.list; types = res.types;
+}
+
+function chips(box, names, picked, pick) {
+  box.textContent = '';
+  names.forEach(n => { const b = el('button', '', n); b.type = 'button'; b.setAttribute('aria-pressed', n === picked); b.onclick = () => pick(n); box.append(b); });
+}
+function drawChips() {
+  const first = FIRST.filter(t => types.includes(t)), short = first.length && !more;
+  const names = short ? [...first, ...(type && !first.includes(type) ? [type] : []), 'More'] : [...first, ...types.filter(t => !first.includes(t))];
+  chips($('types'), names, type, n => { if (n === 'More' && short) more = true; else type = n; drawChips(); });
+  chips($('froms'), FROM, from, n => { from = n; localStorage.setItem('spFrom', n); drawChips(); });
+}
+function snapText(a, b) { $('snapA').textContent = a; $('snapB').textContent = b; $('snap').classList.toggle('has', !!photo); $('thumb').hidden = !photo; if (photo) $('thumb').src = photo; }
+const AUTO = { amount: 'aAmount', ref: 'aRef', date: 'aDate' };
+function clearForm() {
+  photo = type = ''; more = false; reading++; id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  from = localStorage.getItem('spFrom') || FROM[0];
+  ['amount', 'what', 'ref', 'file'].forEach(f => { $(f).value = ''; }); $('date').value = today(); $('date').max = today();
+  Object.entries(AUTO).forEach(([f, a]) => { $(a).hidden = true; $(f).dataset.typed = ''; });
+  snapText('Snap the receipt', 'No receipt? Just fill in the rest.'); drawChips();
+}
+Object.entries(AUTO).forEach(([f, a]) => { $(f).oninput = () => { $(f).dataset.typed = '1'; $(a).hidden = true; }; });
+
+async function shrink(file) { // big enough to read, small enough to send quickly
+  const url = URL.createObjectURL(file), img = new Image();
+  try { img.src = url; await img.decode(); } finally { URL.revokeObjectURL(url); }
+  const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.82);
+}
+$('file').onchange = async () => {
+  const file = $('file').files[0]; if (!file) return;
+  const turn = ++reading; say('');
+  try { photo = await shrink(file); } catch (e) { return say('That picture could not be opened. Try another one.', true); }
+  Object.entries(AUTO).forEach(([f, a]) => { if (!$(a).hidden) { $(a).hidden = true; $(f).value = f === 'date' ? today() : ''; } }); // from an earlier photo
+  snapText('Reading the receipt...', 'You can fill in the rest meanwhile.');
+  try {
+    const got = await ask({ action: 'read', photo }); if (turn !== reading) return;
+    let n = 0;
+    Object.entries(AUTO).forEach(([f, a]) => {
+      if (!got[f] || $(f).dataset.typed) return;
+      $(f).value = f === 'amount' ? got[f].toFixed(2) : got[f]; $(a).hidden = false; n++;
+    });
+    snapText(n ? 'Receipt photo read' : 'Photo added', n ? 'Please check the green ones. Tap to retake.' : 'I could not read it, so please type it in. Tap to retake.');
+  } catch (e) { if (turn === reading) snapText('Photo added', 'I could not read it, so please type it in. Tap to retake.'); }
+};
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  const amount = Number($('amount').value.replace(/[, ]/g, '')), what = $('what').value.trim(), stop = (t, f) => { say(t, true); if (f) $(f).focus(); };
+  if (!(amount > 0)) return stop('Type how much it was.', 'amount');
+  if (!what) return stop('Type what it was for.', 'what');
+  if (!type) return stop('Pick a type.');
+  if (!$('date').value) return stop('Pick the date.', 'date');
+  reading++; $('save').disabled = true; $('save').textContent = 'Saving...'; say('');
+  try {
+    const { saved } = await ask({ action: 'save', id, photo, amount, what, type, from, ref: $('ref').value.trim(), date: $('date').value });
+    const shot = photo; if (!list.some(v => v.no === saved.no)) list.unshift(saved);
+    clearForm(); voucher(saved, shot);
+  } catch (err) { say(err.message, true); }
+  $('save').disabled = false; $('save').textContent = 'Save';
+};
+
+function voucher(v, shot) {
+  const box = $('one'); box.textContent = '';
+  const logo = el('img', 'logo'); logo.src = '/receipt-art/logo_wine.png'; logo.alt = 'Anggun Pesona'; box.append(logo, el('p', 'pv', 'PAYMENT VOUCHER'));
+  if (shot) { const i = el('img', 'shot'); i.src = shot; i.alt = 'Receipt photo'; box.append(i); }
+  [['Voucher no.', v.no], ['Shop receipt no.', v.ref || (v.photo ? 'See photo' : 'No receipt')], ['Date', nice(v.date)], ['For', v.what], ['Type', v.type], ['Paid from', v.from], ['Total', money(v.amount)]].forEach(([a, b]) => {
+    if (!b) return; const r = el('div', 'r' + (a === 'Total' ? ' t' : '')); r.append(el('span', '', a), el('b', '', b)); box.append(r);
+  });
+  if (v.photo) { const a = el('a', 'big line', 'Open the photo'); a.href = v.photo; a.target = '_blank'; a.rel = 'noopener'; box.append(a); }
+  const b = el('button', 'big', shot !== undefined ? 'Add another' : 'Back'); b.onclick = () => shot !== undefined ? show('add') : all(); box.append(b);
+  show('one');
+}
+function all() {
+  const box = $('all'); box.textContent = ''; box.append(el('h1', '', 'My spending'));
+  if (!list.length) box.append(el('p', '', 'Nothing here yet. Spending you add on this page will be listed by month.'));
+  const byMonth = {};
+  list.forEach(v => { (byMonth[v.date.slice(0, 7)] = byMonth[v.date.slice(0, 7)] || []).push(v); });
+  Object.keys(byMonth).sort().reverse().forEach(m => {
+    const sum = el('div', 'sum'), rows = byMonth[m].sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no));
+    sum.append(el('span', '', m ? `${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}` : 'No date'), el('b', '', money(rows.reduce((t, v) => t + v.amount, 0)))); box.append(sum);
+    rows.forEach(v => {
+      const b = el('button', 'li'), left = el('span'); left.append(el('b', '', v.what), el('small', '', `${v.no}, ${nice(v.date).replace(/ \d{4}$/, '')}, ${v.photo ? 'photo' : 'no photo'}`));
+      b.append(left, el('b', '', money(v.amount))); b.onclick = () => voucher(v); box.append(b);
+    });
+  });
+  show('all');
+}
+$('tAdd').onclick = () => show('add');
+$('tAll').onclick = async () => { all(); try { await load(); if (!$('all').hidden) all(); } catch (e) { say(e.message, true); } };
+$('login').onsubmit = async e => { e.preventDefault(); code = $('code').value.trim(); say('Opening...'); try { await load(); clearForm(); show('add'); } catch (err) { say(err.message, true); } };
+(async () => {
+  if (!SPEND_URL) return say('Not connected yet.', true);
+  if (!code) return show('login');
+  types = FIRST; clearForm(); show('add'); // ready to use straight away
+  try { await load(); drawChips(); } catch (e) { say(e.message, true); }
+})();
+</script>
+</body>
+</html>
