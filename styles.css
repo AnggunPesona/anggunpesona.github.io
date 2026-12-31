@@ -1362,8 +1362,6 @@
     }
     /* ── Most Popular / "Anggun's Pick" cards ── */
     .product-card.popular-pick {
-      background: linear-gradient(160deg, #fff8ee 0%, #fce8ee 100%);
-      border: 2px solid #7a2b3a;
       /* Let the badge + tape poke above the card's top edge without being clipped.
          The .product-image below keeps its own border-radius so the photo stays rounded. */
       overflow: visible;
@@ -4228,3 +4226,54 @@
 .arrival-days:not(.ad-open) .ad-more{display:none;}
 .ad-toggle{margin-top:.9rem;padding:.55rem 1.3rem;min-height:44px;border:1.5px solid var(--maroon);border-radius:999px;background:transparent;color:var(--maroon);font:600 .88rem 'DM Sans',sans-serif;cursor:pointer;}
 .ad-toggle:hover{background:var(--pink-pale);}
+
+    /* =====================================================
+       REVIEWS PAGE: sourced month by month
+       ===================================================== */
+    /* same striped + scalloped look as the Recent Arrivals page */
+    .sourced-section {
+      position: relative; border-top: 0;
+      background: repeating-linear-gradient(90deg, var(--green-pale) 0, var(--green-pale) 46px, #DDEDE3 46px, #DDEDE3 92px);
+    }
+    .sourced-section::before {
+      content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 24px;
+      background: var(--off-white) radial-gradient(circle at 12px 24px, #DDEDE3 12px, transparent 12.5px) 0 0 / 24px 24px repeat-x;
+    }
+    .month-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.25rem; margin-top: 2.5rem; }
+    .month-grid:not(.show-all) .month-card:nth-child(n+6) { display: none; }
+    .month-card {
+      font: inherit; text-align: center; border: 0; cursor: pointer; min-width: 0;
+      background: var(--cream); padding: 0.7rem 0.7rem 1rem;
+      box-shadow: 0 6px 18px rgba(107,15,26,0.1); transition: transform 0.25s, box-shadow 0.25s;
+      display: flex; flex-direction: column;
+    }
+    .month-card:hover { transform: translateY(-4px); box-shadow: 0 12px 26px rgba(107,15,26,0.16); }
+    .month-photo { display: block; position: relative; aspect-ratio: 4/5; overflow: hidden; background: var(--cream-dark); }
+    .month-photo .wm-box { position: absolute; inset: 0; }
+    .month-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .month-name { font-family: 'Dancing Script', cursive; font-size: 1.25rem; color: var(--maroon-soft); line-height: 1.25; margin-top: 0.8rem; }
+    .month-more {
+      margin-top: 2rem; padding: 0.65rem 1.5rem; border-radius: 999px; cursor: pointer;
+      font: 600 0.82rem 'DM Sans', sans-serif; color: var(--maroon); background: transparent; border: 1.5px solid var(--maroon);
+    }
+    .month-more:hover { background: var(--maroon); color: var(--cream); }
+
+    @media (max-width: 1000px) { .month-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 768px) {
+      .sourced-section { padding: 3.75rem 1rem; }
+      .month-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; margin-top: 1.75rem; }
+      .month-grid:not(.show-all) .month-card:nth-child(n+5) { display: none; }
+      .month-card { padding: 0.5rem 0.5rem 0.8rem; }
+      .month-name { font-size: 1.1rem; }
+    }
+
+    /* Pre-order pages: "See the 8 we've sourced before" button */
+    .sourced-chip {
+      display: block; margin: 0.9rem auto 0; padding: 0.7rem 1.4rem; border-radius: 999px; cursor: pointer;
+      font: 600 0.85rem 'DM Sans', sans-serif; color: var(--green-deep); background: var(--green-pale); border: 1.5px solid var(--green-light);
+    }
+    .sourced-chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+    @media (hover: hover) { .sourced-chip:hover { background: var(--green); border-color: var(--green); color: #fff; } }
+    /* quiet version of the Anggun's Pick sticker, for cards that already carry a sourced photo */
+    .pick-note { font-family: 'Caveat', cursive; font-weight: 700; font-size: 1.1rem; line-height: 1; color: var(--maroon-soft); white-space: nowrap; }
+    @media (max-width: 768px) { .pick-note { font-size: 0.95rem; } }

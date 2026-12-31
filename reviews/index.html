@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Italianno&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@300;400;500;600;700&family=Dancing+Script:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=40">
+  <link rel="stylesheet" href="/styles.css?v=41">
 </head>
 <body>
 
@@ -79,10 +79,11 @@
 
   <div class="sourced-section">
     <div class="sourced-inner">
-      <div style="text-align:center"><span class="eyebrow">Latest sourced finds</span></div>
-      <h2 class="section-title" style="margin-top:0.5rem;">Successfully <em>sourced</em></h2>
-      <p class="section-sub">A glimpse of what we've found for our customers</p>
-      <div class="sourced-grid" id="sourced-grid"></div>
+      <div style="text-align:center"><span class="eyebrow">Fresh from each batch</span></div>
+      <h2 class="section-title" style="margin-top:0.5rem;">Sourced, month by <em>month</em></h2>
+      <p class="section-sub">Tap a month to see what arrived together</p>
+      <div class="month-grid" id="sourced-grid"></div>
+      <div style="text-align:center"><button type="button" class="month-more" id="sourced-more" aria-expanded="false" style="display:none">See older batches</button></div>
       <div id="sourced-empty" class="empty-state" style="display:none">
         <div class="empty-icon">👠</div>
         <h3>Photos coming soon</h3>
@@ -90,6 +91,7 @@
       </div>
     </div>
   </div>
+
 </div>
 
 
@@ -138,6 +140,6 @@
 <button id="scrollTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Scroll to top">↑</button>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<script src="/script.js?v=48"></script>
+<script src="/script.js?v=49"></script>
 </body>
 </html>

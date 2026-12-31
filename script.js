@@ -510,14 +510,23 @@ async function loadReviewContent() {
       // One card per batch name (monthly batches); rows without a name group by date.
       const key = ((r.batch || '').trim() || (r.arrived || '').trim()).toLowerCase();
       let g = batches.find(x => x.key === key);
-      if (!g) { g = { key, batch: (r.batch || 'Latest batch').trim(), arrived: r.arrived, order: i, photos: [], covers: 0 }; batches.push(g); }
+      if (!g) { g = { key, batch: (r.batch || 'Latest batch').trim(), arrived: r.arrived, order: i, photos: [], covers: [], asked: [] }; batches.push(g); }
       else if (arrivalTime(r.arrived) > arrivalTime(g.arrived)) g.arrived = r.arrived;
       // A row with a photo but no product is a group photo of the batch: it leads the card.
-      if (!(r.product || '').trim()) g.photos.splice(g.covers++, 0, photos); else g.photos.push(photos);
+      if (!(r.product || '').trim()) g.covers.push({ photos, t: arrivalTime(r.arrived) }); else {
+        g.photos.push(photos);
+        // Upon-request finds have no product page, so their photos follow the group photos here.
+        if (/upon request/i.test(r.caption || '') || /^whats?app$/i.test((r.link || '').trim())) g.asked.push(photos);
+      }
     });
     batches.sort((a, b) => (arrivalTime(b.arrived) - arrivalTime(a.arrived)) || (a.order - b.order));
-    // If a batch has group photo(s), show only those; otherwise its single-pair photos.
-    const fromArrivals = batches.map(g => ({ photos: (g.covers ? g.photos.slice(0, g.covers) : g.photos).join(', '), caption: g.batch }));
+    // If a batch has group photo(s), show those plus its upon-request finds; otherwise its single-pair photos.
+    const fromArrivals = batches.map(g => {
+      g.covers.sort((a, b) => b.t - a.t);   // the newest group photo is the month's cover
+      const year = (String(g.arrived || '').match(/\b20\d\d\b/) || [])[0];
+      const caption = year && !g.batch.includes(year) ? `${g.batch} ${year}` : g.batch;
+      return { photos: (g.covers.length ? g.covers.map(c => c.photos).concat(g.asked) : g.photos).join(', '), caption };
+    });
     if (fromArrivals.length) sourcedData = fromArrivals.concat(sourcedData);
     // Each arrived pair with a photo also counts as a real-life photo of that product,
     // so it shows on its pre-order card and in the "in real life" section.
@@ -1099,14 +1108,35 @@ function hasProductRealLife(p) {
 const CURATED_SORTS = {
   popular:  { test: isPopular,          icon: '\u2b50', label: "hand-picked by Anggun" },
   reviewed: { test: productHasReviews,  icon: '\u2605', label: "with customer reviews" },
-  sourced:  { test: hasProductRealLife, icon: '\ud83d\udcf8', label: "seen in real life" }
+  sourced:  { test: hasProductRealLife, icon: '\ud83d\udcf8', label: "we've sourced before" }
 };
+
+/* One-tap button under the search bar: only the products we've already sourced.
+   Same view as "Seen In Real Life" in the Sort dropdown, just easier to notice. */
+function renderSourcedChip() {
+  const bar = document.getElementById('poFilterBar');
+  if (!bar) return;
+  let btn = document.getElementById('poSourcedChip');
+  const n = poProducts.filter(hasProductRealLife).length;
+  if (!n) { if (btn) btn.remove(); return; }
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'poSourcedChip'; btn.className = 'sourced-chip';
+    btn.onclick = () => setPoSort(currentPoSort === 'sourced' ? 'default' : 'sourced');
+    bar.insertAdjacentElement('afterend', btn);
+  }
+  const on = currentPoSort === 'sourced';
+  btn.classList.toggle('on', on);
+  btn.setAttribute('aria-pressed', on);
+  btn.textContent = on ? 'Show all products' : `See the ${n === 1 ? 'one' : n} we've sourced before`;
+}
 
 /* Small line above the grid explaining a curated view + a way back out. */
 function renderPoCuratedNote(curated, n) {
   const $n = document.getElementById('po-curated-note');
   if (!$n) return;
-  if (!curated) { $n.style.display = 'none'; $n.innerHTML = ''; return; }
+  /* The sourced view has its own button (renderSourcedChip) to go back. */
+  if (!curated || curated === CURATED_SORTS.sourced) { $n.style.display = 'none'; $n.innerHTML = ''; return; }
   $n.innerHTML =
     `<span class="curated-note-txt">${curated.icon} Showing ${n} ${n === 1 ? 'pair' : 'pairs'} ${curated.label}</span>` +
     `<button type="button" class="curated-note-clear" onclick="setPoSort('default')">Show all \u2192</button>`;
@@ -1187,6 +1217,7 @@ function renderPreorders() {
   setSortOpt('popular',  poProducts.some(isPopular));
   setSortOpt('reviewed', poProducts.some(productHasReviews));
   setSortOpt('sourced',  poProducts.some(hasProductRealLife));
+  renderSourcedChip();
 
   const sheetCats   = [...new Set(poProducts.flatMap(p => visibleCats(p)))];
   const orderedCats = [...sheetCats].sort((a, b) => a.localeCompare(b));
@@ -1255,20 +1286,26 @@ function renderPreorders() {
     const firstPhoto = (p.photos || p.photo || '').split(',')[0];
     /* At most ONE badge per card, and never one the current view already implies
        (every card in the Most Popular view is a pick — saying so six times is noise). */
-    const showPick   = isPopular(p) && currentPoSort !== 'popular';
-    const showReview = productHasReviews(p) && !showPick && currentPoSort !== 'reviewed';
+    const inset      = realLifeInsetHtml(p);
+    const isPick     = isPopular(p) && currentPoSort !== 'popular';
+    /* One sticker per card: when the "we sourced it" photo is there, the pick is only a
+       small note beside the price, and the sourced view leaves it out completely. */
+    const showPick   = isPick && !inset;
+    const pickNote   = isPick && inset && currentPoSort !== 'sourced';
+    const showReview = productHasReviews(p) && !isPick && currentPoSort !== 'reviewed';
     return `
     <div class="product-card${showPick ? ' popular-pick' : ''}" onclick="openProduct(${origIndex}, 'preorders')">
       ${showPick ? `<span class="popular-badge">Anggun's Pick</span>` : ''}
       ${showReview ? '<span class="review-badge">★ Reviewed</span>' : ''}
       ${imgOrPlaceholder(firstPhoto)}
-      ${realLifeInsetHtml(p)}
+      ${inset}
       <div class="product-info">
         <div>${visibleCats(p).map(c => `<span class="tag tag-cat">${c}</span>`).join('')}</div>
         <div class="product-brand">${p.brand}</div>
         <div class="product-name">${p.name}</div>
         <div class="product-footer">
           <span class="product-price">${price}</span>
+          ${pickNote ? `<span class="pick-note">Anggun's pick</span>` : ''}
         </div>
         <div class="product-cta">
           <button class="btn-details" onclick="event.stopPropagation();openProduct(${origIndex},'preorders')">View Details →</button>
@@ -1779,9 +1816,9 @@ function realLifeInsetHtml(p) {
   const photos = getRealLifeForProduct(p.name).flatMap(getPhotoList);
   if (!photos.length) return '';
   const photosJson = JSON.stringify(photos).replace(/'/g, '&apos;').replace(/"/g, '&quot;');
-  return `<span class="rl-inset" role="button" aria-label="See the real pair" onclick="event.stopPropagation();openCarouselFromBadge('${photosJson}', 0)">
+  return `<span class="rl-inset" role="button" aria-label="See our real photos" onclick="event.stopPropagation();openCarouselFromBadge('${photosJson}', 0)">
     <span class="wm-box"><img src="${photos[0]}" alt="Real-life photo" loading="lazy" onerror="this.closest('.rl-inset').remove()"></span>
-    <span class="rl-label">the real pair${photos.length > 1 ? ' · ' + photos.length : ''}</span>
+    <span class="rl-label">we sourced it</span>
   </span>`;
 }
 
@@ -1969,64 +2006,35 @@ function renderReviews() {
     $bEmpty.style.display = 'block';
   }
 
-  // Render sourced photos
-  if (sourcedData.length) {
-    $sEmpty.style.display = 'none';
-    $sGrid.innerHTML = sourcedData.map((item, idx) => {
-      // Handle both string URLs and objects with url/photo/photos properties
-      let photos = [];
-      let caption = '';
-
-      if (typeof item === 'string') {
-        // If item is a URL string, convert it using driveUrl
-        const convertedUrl = driveUrl(item);
-        if (convertedUrl) photos = [convertedUrl];
-      } else if (typeof item === 'object' && item !== null) {
-        // If item is an object, check for url property (new format) or photo/photos (old format)
-        if (item.url) {
-          // Support comma-separated URLs in url field (same as photos field)
-          photos = item.url.split(',').map(u => driveUrl(u.trim())).filter(Boolean);
-        } else {
-          photos = getPhotoList(item);
-        }
-        caption = item.caption || '';
-      }
-
-      if (!photos.length) return '';
-
-      // Generate grid for multiple photos (2 columns)
-      let photosHtml = '';
-      let moreBadge = '';
-      if (photos.length > 1) {
-        const photosJson = JSON.stringify(photos).replace(/'/g, "&apos;").replace(/"/g, "&quot;");
-        const moreCnt = photos.length - 4;
-        if (moreCnt > 0) {
-          moreBadge = `<div class="sourced-photos-more-badge" onclick="event.stopPropagation();openCarouselFromBadge('${photosJson}', 4)" style="cursor:pointer;">+${moreCnt} more</div>`;
-        }
-        photosHtml = `<div class="sourced-photos-container">
-          <div class="sourced-photos-grid sourced-photos-grid-wrapper" data-count="${photos.length}">
-            ${photos.map((src, i) => `<span class="wm-box"><img src="${src}" alt="Photo ${i+1}" onclick="event.stopPropagation();openCarouselFromBadge('${photosJson}', ${i})" style="cursor:pointer;" onerror="reviewImgFail(this)"></span>`).join('')}
-            ${moreBadge}
-          </div>
-        </div>`;
-      } else if (photos.length === 1) {
-        const photosJson = JSON.stringify(photos).replace(/'/g, "&apos;").replace(/"/g, "&quot;");
-        photosHtml = `<div class="sourced-photos-container">
-          <div class="sourced-photos-grid sourced-photos-grid-wrapper" data-count="1">
-            <span class="wm-box" style="width:100%;height:100%;"><img src="${photos[0]}" alt="Sourced find" onclick="event.stopPropagation();openCarouselFromBadge('${photosJson}', 0)" style="cursor:pointer;width:100%;height:100%;object-fit:cover;display:block;" onerror="reviewImgFail(this)"></span>
-          </div>
-        </div>`;
-      }
-
-      return `<div class="sourced-item" onclick="event.stopPropagation()">
-        ${photosHtml}
-        ${caption ? `<div class="sourced-caption">${caption}</div>` : ''}
-      </div>`;
-    }).join('');
-  } else {
-    $sGrid.innerHTML = '';
-    $sEmpty.style.display = 'block';
+  // Render sourced photos, month by month: one cover photo per batch, all the same size.
+  // Cards that aren't a month (Sekkeis's ask): kept in the Sourced tab, not shown here.
+  const notMonth = /machino|sport series/i;
+  const ordered = (sourcedData || []).map(it => ({
+    caption: (it.caption || '').trim(),
+    photos: (it.url || it.photos || it.photo || '').split(',').map(u => driveUrl(u.trim())).filter(Boolean)
+  })).filter(it => it.photos.length && !notMonth.test(it.caption));
+  $sEmpty.style.display = ordered.length ? 'none' : 'block';
+  $sGrid.innerHTML = ordered.map(it => {
+    const n = it.photos.length;
+    return `<button type="button" class="month-card" onclick="openCarouselFromBadge('${photosAttr(it.photos)}', 0)">
+      <span class="month-photo"><span class="wm-box"><img src="${escAttr(it.photos[0])}" alt="${escAttr(it.caption)}" loading="lazy" onerror="reviewImgFail(this)"></span>${n > 1 ? `<span class="arr-count">1/${n}</span>` : ''}</span>
+      <span class="month-name">${escAttr(it.caption)}</span>
+    </button>`;
+  }).join('');
+  const $more = document.getElementById('sourced-more');
+  if ($more) {
+    $more.style.display = ordered.length > 4 ? '' : 'none';
+    $more.onclick = () => {
+      const open = $sGrid.classList.toggle('show-all');
+      $more.setAttribute('aria-expanded', open);
+      $more.textContent = open ? 'Show fewer' : 'See older batches';
+    };
   }
+}
+
+/* A photo list, safe to put inside onclick="openCarouselFromBadge('…')". */
+function photosAttr(photos) {
+  return JSON.stringify(photos).replace(/&/g, '&amp;').replace(/'/g, '&#92;&#39;').replace(/"/g, '&quot;');
 }
 
 function switchReviewPhoto(thumb, mainId, src) {
