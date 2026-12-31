@@ -404,7 +404,7 @@ function initCurrentPage() {
     // Load reviews in the background so "★ Reviewed" badges appear on cards.
     ensureReviewsLoaded(() => renderInstocks());
   }
-  if (page === 'reviews')   { renderReviews(); loadReviewContent().then(renderReviews); }
+  if (page === 'reviews')   { renderReviews(); Promise.all([loadReviewContent(), loadArrivals().catch(() => {})]).then(renderReviews); }
   if (page === 'bridal')    { applyContactLinks(); }
   if (page === 'about')     { applyContactLinks(); initBrandsList(); }
   if (page === 'home')      { applyContactLinks(); renderFeatured(); loadFeatured().then(renderFeatured); renderNews(); loadNews().then(renderNews); }
@@ -1854,6 +1854,31 @@ function buildReviewCard(item, altLabel) {
   </div>`;
 }
 
+/* Reviews page polaroid: always the same size, with the first two pictures of the row
+   (in the Reviews sheet: product photo FIRST, chat screenshot SECOND). The rest open on tap. */
+function buildTidyReview(item) {
+  const photos = getPhotoList(item);
+  if (!photos.length) return '';
+  const isService = reviewCategory(item) === 'service';
+  const cell = (src, i) => `<button type="button" class="tr-cell${i || isService ? ' tr-chat' : ''}" onclick="openCarouselFromBadge('${photosAttr(photos)}', ${i})" aria-label="${i || isService ? 'Read the review' : 'View photos'}"><span class="wm-box"><img src="${escAttr(src)}" alt="" loading="lazy" onerror="reviewImgFail(this)"></span>${i === 1 && photos.length > 2 ? `<span class="tr-more">+${photos.length - 2}</span>` : ''}</button>`;
+  return `<div class="review-card">
+    <div class="tr-pair">${photos.slice(0, 2).map(cell).join('')}</div>
+    ${reviewWords(item) || (item.caption ? `<div class="review-caption">${item.caption}</div>` : '')}
+  </div>`;
+}
+
+/* Reviews page wording for a product review: its name and a Pre-order link.
+   Products not in the pre-order catalogue get a WhatsApp link instead. */
+function reviewWords(item) {
+  const tag = (item.product || '').trim();
+  if (!tag) return '';
+  const name = (item.caption || tag).replace(/^review( on)?\s+/i, '').replace(/(!| by our| and our).*$/i, '').trim();
+  const po = normStr(tag).length >= 6 ? arrivalMatch(arrivalPo, tag) : null;
+  const href = po ? `${po.path}?product=${encodeURIComponent(slugify(po.name))}`
+    : `https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent(`Hi Anggun Pesona! I saw a review of the ${name} on your website 💕`)}`;
+  return `<div class="review-words"><span class="rw-name">${escAttr(name)}</span><a class="rw-link" href="${escAttr(href)}">${po ? 'Pre-order' : 'Ask on WhatsApp'}</a></div>`;
+}
+
 /* Inject the "reviews for this pair" section on a product detail page.
    Hidden entirely (nothing rendered) when the product has no tagged reviews. */
 function renderProductReviews(p) {
@@ -1951,6 +1976,11 @@ function reviewCategory(item) {
   return 'shoes';
 }
 
+function showReviewGroup(tab, key) {
+  tab.parentElement.querySelectorAll('.tr-tab').forEach(t => t.setAttribute('aria-pressed', t === tab));
+  document.querySelectorAll('#reviews-groups .review-group').forEach(g => { g.hidden = g.dataset.group !== key; });
+}
+
 function renderReviews() {
   const $rFilter = document.getElementById('reviews-filter');
   const $rGroups = document.getElementById('reviews-groups');
@@ -1973,11 +2003,7 @@ function renderReviews() {
     // Three buckets, shown in this order. Each review is sorted by
     // reviewCategory() — blank product = service, "bag/tote/…" = bags,
     // everything else = shoes.
-    const CATS = [
-      { key: 'shoes',   label: 'Shoe reviews' },
-      { key: 'bags',    label: 'Bag reviews' },
-      { key: 'service', label: 'Service &amp; kind words' }
-    ];
+    const CATS = [{ key: 'shoes' }, { key: 'bags' }, { key: 'service' }];
     const buckets = { shoes: [], bags: [], service: [] };
     usable.forEach(item => buckets[reviewCategory(item)].push(item));
 
@@ -1985,13 +2011,17 @@ function renderReviews() {
     // only when more than one category is present (a lone group needs none).
     const present = CATS.filter(c => buckets[c.key].length);
     const multi = present.length > 1;
-    $rGroups.innerHTML = present.map(c => {
-      const cards = buckets[c.key].map(it => buildReviewCard(it, 'Customer review')).filter(Boolean).join('');
-      return `<div class="review-group" data-group="${c.key}">
-        ${multi ? `<h3 class="review-group-title">${c.label}</h3>` : ''}
-        <div class="reviews-grid">${cards}</div>
-      </div>`;
-    }).join('');
+    // One tab per group, one row of polaroids at a time ("See all" opens the rest).
+    const short = { shoes: 'Shoes', bags: 'Bags', service: 'Service' };
+    $rGroups.innerHTML = (multi ? `<div class="tr-tabs">${present.map((c, i) =>
+      `<button type="button" class="tr-tab" aria-pressed="${!i}" onclick="showReviewGroup(this, '${c.key}')">${short[c.key]}</button>`).join('')}</div>` : '')
+      + present.map((c, i) => {
+        const cards = buckets[c.key].map(buildTidyReview).filter(Boolean);
+        return `<div class="review-group" data-group="${c.key}"${i ? ' hidden' : ''}>
+          <div class="reviews-grid tidy">${cards.join('')}</div>
+          ${cards.length > 3 ? `<button type="button" class="month-more tr-all" onclick="this.previousElementSibling.classList.add('show-all');this.remove()">See all ${cards.length}</button>` : ''}
+        </div>`;
+      }).join('');
   } else {
     $rGroups.innerHTML = '';
     $rEmpty.style.display = 'block';
