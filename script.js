@@ -21,6 +21,7 @@ const CONFIG = {
   NEWS_TAB:           'News',
   NEWS_GID:           '1967713786',   // stable ID of the News tab (name-based fetch is unreliable)
   ARRIVALS_TAB:       'Arrivals',
+  ARRIVAL_DAYS_GID:   '2027011',      // Arrival Times tab (Brand | Average days), filled by the tracker's script
   ARRIVALS_GID:       '2027010',      // stable ID of the Arrivals tab (name-based fetch is unreliable)
 
   WHATSAPP: '6737471323',
@@ -555,6 +556,57 @@ let arrivalsData = [];
 let arrivalPo = [];   // [{name, path, photo}] from the pre-order tabs
 let arrivalIs = [];   // [{name, sizes, photo}] in-stock pairs still available
 
+/* Average days from the customer's order to arrival in Brunei.
+   Rows: Brand | Average days. The row "All" is every brand together.
+   The sheet only ever holds brands and averages, never orders or customers. */
+let arrivalDaysPromise = null;
+function loadArrivalDays() {
+  if (!arrivalDaysPromise) arrivalDaysPromise = (async () => {
+    try {
+      const rows = window.ARRIVAL_DAYS_PREVIEW_ROWS || (CONFIG.ARRIVAL_DAYS_GID
+        ? await fetchSheet(CONFIG.CONTENT_SHEET_ID, CONFIG.ARRIVAL_DAYS_GID) : []);
+      return rows.map(r => ({ brand: (r['Brand'] || '').trim(), days: Math.round(parseFloat(r['Average days'])) }))
+        .filter(r => r.brand && r.days > 0);
+    } catch (e) { console.warn('Arrival days load failed', e); return []; }
+  })();
+  return arrivalDaysPromise;
+}
+
+/* One line under the price on pre-order products: the brand's average, or all brands together. */
+async function renderProductDays(p) {
+  const rows = await loadArrivalDays();
+  const el = document.getElementById('detail-days');
+  if (!el || window._currentDetailProduct !== p) return;
+  const own = p.brand && rows.find(r => normStr(r.brand) === normStr(p.brand));
+  const hit = own || rows.find(r => normStr(r.brand) === 'all');
+  if (!hit) return;
+  el.innerHTML = `Arrives in Brunei in <strong>about ${hit.days} days</strong><small></small>`;
+  el.querySelector('small').textContent = own ? `average of our past ${own.brand} orders. shipping can sometimes take longer.` : 'average of all our past pre-orders. shipping can sometimes take longer.';
+  el.style.display = '';
+}
+
+/* The small panel at the top of the Recent Arrivals page. */
+async function renderArrivalDays() {
+  const box = document.getElementById('arrival-days');
+  if (!box) return;
+  const rows = await loadArrivalDays();
+  const all = rows.find(r => normStr(r.brand) === 'all');
+  if (!all) return;
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const brands = rows.filter(r => r !== all).sort((a, b) => a.days - b.days || a.brand.localeCompare(b.brand));
+  box.innerHTML = `<p class="ad-main"><span>On average, pre-orders arrive in Brunei in</span> <strong>${all.days} days</strong></p>
+    ${brands.length ? `<ul class="ad-brands">${brands.map((r, i) => `<li${i >= 4 ? ' class="ad-more"' : ''}><span>${esc(r.brand)}</span><b>${r.days} days</b></li>`).join('')}</ul>` : ''}
+    ${brands.length > 4 ? `<button type="button" class="ad-toggle" aria-expanded="false">See all ${brands.length} brands</button>` : ''}
+    <p class="ad-note">this is an average, not a guaranteed date. shipping can take longer at busy times, and you can <a href="/track">follow your order here</a> anytime.</p>`;
+  const btn = box.querySelector('.ad-toggle');
+  if (btn) btn.onclick = () => {
+    const open = box.classList.toggle('ad-open');
+    btn.setAttribute('aria-expanded', open);
+    btn.textContent = open ? 'Show fewer' : `See all ${brands.length} brands`;
+  };
+  box.style.display = '';
+}
+
 async function loadArrivals() {
   if (window.ARRIVALS_PREVIEW_ROWS) { arrivalsData = window.ARRIVALS_PREVIEW_ROWS.filter(r => (r.product || '').trim()); }
   else if (CONFIG.CONTENT_SHEET_ID) {
@@ -621,6 +673,7 @@ function arrivalTime(s) {
 }
 
 function renderArrivals() {
+  renderArrivalDays();
   const sec  = document.getElementById('arrivals');
   const wrap = document.getElementById('arrivals-batches');
   if (!sec || !wrap) return;
@@ -1516,6 +1569,7 @@ function renderDetail(index, source) {
     <div class="detail-brand">${p.brand}</div>
     <h1 class="detail-name">${p.name}</h1>
     <div class="detail-price">${price}</div>
+    ${isPreorder && !p.gone ? '<p class="detail-days" id="detail-days" style="display:none"></p>' : ''}
     <div class="detail-section-label" style="margin-bottom:0.5rem;">${descLabel}</div>
     <p class="detail-desc">${p.desc || 'No description available.'}</p>
     ${coloursHtml}
@@ -1531,6 +1585,7 @@ function renderDetail(index, source) {
   showPage('detail');
   buildWaLink();
   window._currentDetailProduct = p;
+  renderProductDays(p);
   renderProductRealLife(p);
   renderProductReviews(p);
   // Product pages don't fetch the Content sheet on load — do it lazily the first

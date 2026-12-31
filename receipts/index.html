@@ -97,7 +97,7 @@ function draw() {
     b.onclick = () => { batch = id; draw(); }; $('batches').appendChild(b);
   });
   $('list').textContent = '';
-  if (!shown().length) $('list').appendChild(el('p', 'items', tab === 'ready' ? 'Nobody here yet. Tick "Received" in PO Orders when an item arrives, then refresh.' : 'Nothing here.'));
+  if (!shown().length) $('list').appendChild(el('p', 'items', tab === 'ready' ? 'Nobody here yet. Put the arrival date under "Received" in PO Orders when an item arrives, then refresh.' : 'Nothing here.'));
   shown().forEach(o => {
     const row = el('label', 'row' + (o.problem ? ' no' : '')), box = el('input'), mid = el('div'), right = el('div', 'r');
     box.type = 'checkbox'; box.checked = !!ticked[o.key]; box.disabled = !!o.problem;
