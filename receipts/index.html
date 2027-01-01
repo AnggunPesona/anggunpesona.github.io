@@ -52,9 +52,10 @@ label.no{color:#777}input[type=checkbox]{width:22px;height:22px;margin:0;accent-
   <section id="done" hidden></section>
 </main>
 <div class="bar" id="pickBar" hidden><button id="all"></button><button id="view">Preview</button><button id="make" class="main"></button></div>
-<div class="bar" id="doneBar" hidden><button id="back">Back</button><button id="pdf">Download PDF</button><button id="each" hidden></button><button id="share" class="main"></button></div>
+<div class="bar" id="doneBar" hidden><button id="back">Back</button><button id="pdf">Download PDF</button><button id="each" hidden></button><button id="x5h" hidden>Print on X5h</button><button id="share" class="main"></button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="/receipt.js?v=3"></script>
+<script src="/x5h.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const money = n => 'B$' + n.toFixed(2);
@@ -210,6 +211,21 @@ $('each').onclick = async () => {
   $('msg').scrollIntoView({ block: 'center' });
 };
 $('share').onclick = () => !onPhone() ? window.print() : give(made.length > 1 ? receiptPdf() : made[0].file);
+// Chrome on a computer: every receipt straight to the X5h printer, in one go.
+$('x5h').hidden = !navigator.bluetooth || onPhone();
+$('x5h').onclick = async () => {
+  const bar = $('doneBar').querySelectorAll('button');
+  bar.forEach(b => { b.disabled = true; }); say('Connecting to the printer...');
+  let at = 0;
+  try {
+    await X5h.print(made.map(m => m.canvas), n => { at = n; say(`Printing ${n} of ${made.length}. Keep this page open.`); });
+    say(made.length === 1 ? 'Printed.' : `All ${made.length} printed.`);
+  } catch (e) {
+    if (e.name === 'NotFoundError') say('No printer chosen. Turn the X5h on, close Tiny Print on your phone, then try again.', true);
+    else say((/^The printer/.test(e.message) ? e.message : 'Could not reach the printer. Turn it on and close Tiny Print on your phone.') + (at ? ` It stopped around receipt ${at} of ${made.length}.` : ''), true);
+  }
+  bar.forEach(b => { b.disabled = false; }); $('msg').scrollIntoView({ block: 'center' });
+};
 $('pdf').onclick = () => saveFile(receiptPdf(), 'receipts.pdf');
 $('back').onclick = () => { say(''); load(); };
 if (!RECEIPT_URL) say('Not connected yet.', true); else if (code) load(); else show('login');
