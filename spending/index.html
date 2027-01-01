@@ -35,6 +35,9 @@ input:focus-visible,button:focus-visible,.snap:focus-within{outline:2px solid #6
 .li{display:flex;justify-content:space-between;gap:12px;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;border-bottom:1px solid #F0E3E1;padding:13px 2px}.li>b{white-space:nowrap}
 .who{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
 #long{border:0;background:none;color:#6B1A20;font:inherit;font-size:14px;text-decoration:underline;width:100%;padding:12px}
+.in{color:#2F6B4F}.due{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;font:inherit;color:inherit;text-align:left;background:#FFF3DC;border:1.5px solid #EBCB8B;border-radius:14px;padding:13px 16px;margin:0 0 16px}.due b{display:block}.due>b{color:#8A5A00;white-space:nowrap}
+#ticks{margin-bottom:16px}.hint{font-size:14px;color:#6D5557;margin:8px 0 0}.tick{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid #F0E3E1;font-size:16px;color:inherit;margin:0;justify-content:flex-start}.tick input{width:22px!important;height:22px;min-height:0!important;padding:0!important;accent-color:#6B1A20;-webkit-appearance:auto!important;appearance:auto!important;flex:none}.tick span{flex:1}
+.sum div{flex:1}.sum small{display:block}.sum .in{color:#2F6B4F}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -49,14 +52,16 @@ input:focus-visible,button:focus-visible,.snap:focus-within{outline:2px solid #6
     <p><button type="button" id="long">Use the long passcode instead</button></p>
   </form>
   <form id="add" hidden novalidate>
-    <h1>Add spending</h1>
+    <h1 id="title">Add spending</h1>
+    <button type="button" class="due" id="due" hidden><span><b>To pay the runner</b><small id="dueN"></small></span><b id="dueB"></b></button>
+    <div id="ticks" hidden></div>
     <label class="snap" id="snap"><img id="thumb" alt="" hidden><span><b id="snapA"></b><small id="snapB"></small></span><input type="file" id="file" accept="image/*" aria-label="Receipt photo"></label>
     <label for="amount">How much <span class="auto" id="aAmount" hidden>read from photo</span></label>
     <div class="money"><span>B$</span><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
-    <label for="what">What for</label><input id="what" autocomplete="off" maxlength="120" placeholder="e.g. Lunch after workshop">
-    <label for="ref">Receipt no. <span class="auto" id="aRef" hidden>read from photo</span></label><input id="ref" autocomplete="off" maxlength="60" placeholder="Leave empty if there is none">
-    <div class="lab">Type</div><div class="chips" id="types"></div>
-    <div class="lab">Paid from</div><div class="chips" id="froms"></div>
+    <label for="what" id="whatL">What for</label><input id="what" autocomplete="off" maxlength="120" placeholder="e.g. Lunch after workshop">
+    <label for="ref"><span id="refL">Receipt no.</span> <span class="auto" id="aRef" hidden>read from photo</span></label><input id="ref" autocomplete="off" maxlength="60" placeholder="Leave empty if there is none">
+    <div class="lab" id="typeL">Type</div><div class="chips" id="types"></div><p class="hint" id="hint" hidden></p>
+    <div class="lab" id="fromL">Paid from</div><div class="chips" id="froms"></div>
     <label for="date">Date <span class="auto" id="aDate" hidden>read from photo</span></label><input type="date" id="date">
     <button class="big" id="save">Save</button>
   </form>
@@ -64,7 +69,7 @@ input:focus-visible,button:focus-visible,.snap:focus-within{outline:2px solid #6
   <section id="all" hidden></section>
   <div id="msg" role="status"></div>
 </main>
-<nav class="tabs" id="tabs" hidden><button id="tAdd">Add spending</button><button id="tAll">My spending</button></nav>
+<nav class="tabs" id="tabs" hidden><button id="tAdd">Spending</button><button id="tIn">Money in</button><button id="tAll">My records</button></nav>
 <script>
 const SPEND_URL = 'https://script.google.com/macros/s/AKfycbxc_BynvtU718gWks4IGEuam7eBwkAQUJMgg0b4Qb0Vlzwq9toLmkmS52lxr92x4ZZu1g/exec'; // the web app in the accounting sheet
 const $ = id => document.getElementById(id);
@@ -75,13 +80,15 @@ const nice = d => d ? `${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)} 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Brunei' }).format(new Date());
 const FROM = ['BIBD', 'Cash', 'My own money'], FIRST = ['Lunch & meals', 'Pop-up & events', 'Packaging', 'Runner & delivery'];
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); // asks the browser not to clear the sign-in
+const IN_TYPES = ['Tip', 'Delivery fee', 'Other'], PASSED = 'Customer-paid delivery';
+let mode = 'out', income = [], ticked = new Set();
 let code = localStorage.getItem('spCode') || '', list = [], types = [], photo = '', type = '', from = '', more = false, id = '', reading = 0;
 
 const say = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; };
 function show(part) {
   ['login', 'add', 'one', 'all'].forEach(p => { $(p).hidden = p !== part; });
   $('tabs').hidden = part === 'login';
-  $('tAdd').setAttribute('aria-pressed', part === 'add'); $('tAll').setAttribute('aria-pressed', part === 'all');
+  $('tAdd').setAttribute('aria-pressed', part === 'add' && mode === 'out'); $('tIn').setAttribute('aria-pressed', part === 'add' && mode !== 'out'); $('tAll').setAttribute('aria-pressed', part === 'all');
   say(''); window.scrollTo(0, 0);
 }
 async function ask(body) {
@@ -94,14 +101,47 @@ async function ask(body) {
 }
 async function load() {
   const res = await ask({ action: 'list' });
-  localStorage.setItem('spCode', code); list = res.list; types = res.types;
+  localStorage.setItem('spCode', code); list = res.list; types = res.types; income = res.income || [];
 }
 
 function chips(box, names, picked, pick) {
   box.textContent = '';
   names.forEach(n => { const b = el('button', '', n); b.type = 'button'; b.setAttribute('aria-pressed', n === picked); b.onclick = () => pick(n); box.append(b); });
 }
+/* The same form is used for spending ("out"), money in ("in") and paying the runner ("pay"). */
+const WORDS = {
+  out: { title: 'Add spending', what: 'What for', eg: 'e.g. Lunch after workshop', ref: 'Receipt no.', from: 'Paid from', snap: 'Snap the receipt', none: 'No receipt? Just fill in the rest.' },
+  in: { title: 'Add money in', what: 'Who or which order', eg: 'e.g. Dec26A32', ref: 'Transfer no.', from: 'Received in', snap: 'Add the transfer screenshot', none: 'Cash? Just fill in the rest.' },
+  pay: { title: 'Pay the runner', what: '', eg: '', ref: 'Transfer no.', from: 'Paid from', snap: 'Add the transfer screenshot', none: 'Cash? Just fill in the rest.' } };
+const waiting = () => income.filter(v => v.type === 'Delivery fee' && !v.paidBy);
+function setMode(m) {
+  mode = m; const w = WORDS[m], owed = waiting();
+  $('title').textContent = w.title; $('whatL').textContent = w.what; $('what').placeholder = w.eg; $('refL').textContent = w.ref; $('fromL').textContent = w.from;
+  ['whatL', 'what', 'typeL', 'types'].forEach(f => { $(f).hidden = m === 'pay'; });
+  $('ticks').hidden = m !== 'pay'; ticked = new Set(owed.map(v => v.no)); clearForm(); drawDue(); if (m === 'pay') drawTicks();
+  show('add');
+}
+function drawDue() {
+  const owed = waiting(); $('due').hidden = mode !== 'in' || !owed.length;
+  $('dueN').textContent = `${owed.length} ${owed.length === 1 ? 'delivery' : 'deliveries'}. Tap when you pay.`; $('dueB').textContent = money(owed.reduce((t, v) => t + v.amount, 0));
+}
+function drawTicks() {
+  const box = $('ticks'); box.textContent = '';
+  waiting().forEach(v => {
+    const l = el('label', 'tick'), c = el('input'); c.type = 'checkbox'; c.checked = ticked.has(v.no);
+    c.onchange = () => { c.checked ? ticked.add(v.no) : ticked.delete(v.no); total(); };
+    l.append(c, el('span', '', v.what), el('b', '', money(v.amount))); box.append(l);
+  });
+  const total = () => { if (!$('amount').dataset.typed) $('amount').value = waiting().filter(v => ticked.has(v.no)).reduce((t, v) => t + v.amount, 0).toFixed(2); };
+  total();
+}
 function drawChips() {
+  $('hint').hidden = mode !== 'in' || !type;
+  $('hint').textContent = type === 'Delivery fee' ? 'This is for the runner, so it does not count as your profit.' : 'This counts as your profit.';
+  if (mode !== 'out') {
+    chips($('types'), IN_TYPES, type, n => { type = n; drawChips(); });
+    return chips($('froms'), ['BIBD', 'Cash'], from, n => { from = n; drawChips(); });
+  }
   const first = FIRST.filter(t => types.includes(t)), short = first.length && !more;
   const names = short ? [...first, ...(type && !first.includes(type) ? [type] : []), 'More'] : [...first, ...types.filter(t => !first.includes(t))];
   chips($('types'), names, type, n => { if (n === 'More' && short) more = true; else type = n; drawChips(); });
@@ -111,10 +151,10 @@ function snapText(a, b) { $('snapA').textContent = a; $('snapB').textContent = b
 const AUTO = { amount: 'aAmount', ref: 'aRef', date: 'aDate' };
 function clearForm() {
   photo = type = ''; more = false; reading++; id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  from = localStorage.getItem('spFrom') || FROM[0];
+  from = mode === 'out' ? localStorage.getItem('spFrom') || FROM[0] : 'BIBD';
   ['amount', 'what', 'ref', 'file'].forEach(f => { $(f).value = ''; }); $('date').value = today(); $('date').max = today();
   Object.entries(AUTO).forEach(([f, a]) => { $(a).hidden = true; $(f).dataset.typed = ''; });
-  snapText('Snap the receipt', 'No receipt? Just fill in the rest.'); drawChips();
+  snapText(WORDS[mode].snap, WORDS[mode].none); drawChips();
 }
 Object.entries(AUTO).forEach(([f, a]) => { $(f).oninput = () => { $(f).dataset.typed = '1'; $(a).hidden = true; }; });
 
@@ -133,38 +173,45 @@ $('file').onchange = async () => {
   const turn = ++reading; say('');
   let big; try { [big, photo] = await shrink(file); } catch (e) { return say('That picture could not be opened. Try another one.', true); }
   Object.entries(AUTO).forEach(([f, a]) => { if (!$(a).hidden) { $(a).hidden = true; $(f).value = f === 'date' ? today() : ''; } }); // from an earlier photo
-  snapText('Reading the receipt...', 'You can fill in the rest meanwhile.');
+  snapText(mode === 'out' ? 'Reading the receipt...' : 'Reading the screenshot...', 'You can fill in the rest meanwhile.');
   try {
     const got = await ask({ action: 'read', photo: big }); if (turn !== reading) return;
     let n = 0;
     Object.entries(AUTO).forEach(([f, a]) => {
-      if (!got[f] || $(f).dataset.typed) return;
+      if (!got[f] || $(f).dataset.typed || (mode === 'pay' && f === 'amount')) return;
       $(f).value = f === 'amount' ? got[f].toFixed(2) : got[f]; $(a).hidden = false; n++;
     });
-    snapText(n ? 'Receipt photo read' : 'Photo added', n ? 'Please check the green ones. Tap to retake.' : 'I could not read it, so please type it in. Tap to retake.');
+    snapText(n ? (mode === 'out' ? 'Receipt photo read' : 'Screenshot read') : 'Photo added', n ? 'Please check the green ones. Tap to retake.' : 'I could not read it, so please type it in. Tap to retake.');
   } catch (e) { if (turn === reading) snapText('Photo added', 'I could not read it, so please type it in. Tap to retake.'); }
 };
 $('add').onsubmit = async e => {
   e.preventDefault();
   const amount = Number($('amount').value.replace(/[, ]/g, '')), what = $('what').value.trim(), stop = (t, f) => { say(t, true); if (f) $(f).focus(); };
   if (!(amount > 0)) return stop('Type how much it was.', 'amount');
-  if (!what) return stop('Type what it was for.', 'what');
-  if (!type) return stop('Pick a type.');
+  if (mode === 'pay' && !ticked.size) return stop('Tick at least one delivery.');
+  if (!what && mode !== 'pay') return stop(mode === 'in' ? 'Type who or which order it was from.' : 'Type what it was for.', 'what');
+  if (!type && mode !== 'pay') return stop('Pick a type.');
   if (!$('date').value) return stop('Pick the date.', 'date');
   reading++; $('save').disabled = true; $('save').textContent = 'Saving...'; say('');
   try {
+    if (mode !== 'out') {
+      const now = mode, res = await ask({ action: now === 'in' ? 'income' : 'payrunner', id, photo, amount, what, type, from, ref: $('ref').value.trim(), date: $('date').value, fees: [...ticked] });
+      list = res.list; income = res.income; setMode('in');
+      say(now === 'in' ? `Saved ${res.no}. ${money(amount)} added.` : `Saved ${res.no}. Runner paid ${money(amount)}.`);
+      return;
+    }
     const { saved } = await ask({ action: 'save', id, photo, amount, what, type, from, ref: $('ref').value.trim(), date: $('date').value });
     const shot = photo; if (!list.some(v => v.no === saved.no)) list.unshift(saved);
     clearForm(); voucher(saved, shot);
   } catch (err) { say(err.message, true); }
-  $('save').disabled = false; $('save').textContent = 'Save';
+  finally { $('save').disabled = false; $('save').textContent = 'Save'; }
 };
 
 function voucher(v, shot) {
   const box = $('one'); box.textContent = '';
-  const logo = el('img', 'logo'); logo.src = '/receipt-art/logo_wine.png'; logo.alt = 'Anggun Pesona'; box.append(logo, el('p', 'pv', 'PAYMENT VOUCHER'));
+  const logo = el('img', 'logo'); logo.src = '/receipt-art/logo_wine.png'; logo.alt = 'Anggun Pesona'; box.append(logo, el('p', 'pv', v.no.startsWith('IN') ? 'MONEY IN' : 'PAYMENT VOUCHER'));
   if (shot) { const i = el('img', 'shot'); i.src = shot; i.alt = 'Receipt photo'; box.append(i); }
-  [['Voucher no.', v.no], ['Shop receipt no.', v.ref || (v.photo ? 'See photo' : 'No receipt')], ['Date', nice(v.date)], ['For', v.what], ['Type', v.type], ['Paid from', v.from], ['Total', money(v.amount)]].forEach(([a, b]) => {
+  [['Voucher no.', v.no], [v.no.startsWith('IN') ? 'Transfer no.' : 'Shop receipt no.', v.ref || (v.photo ? 'See photo' : 'None')], ['Date', nice(v.date)], ['For', v.what], ['Type', v.type], [v.no.startsWith('IN') ? 'Received in' : 'Paid from', v.from], ['Total', money(v.amount)]].forEach(([a, b]) => {
     if (!b) return; const r = el('div', 'r' + (a === 'Total' ? ' t' : '')); r.append(el('span', '', a), el('b', '', b)); box.append(r);
   });
   if (v.photo) { const a = el('a', 'big line', 'Open the photo'); a.href = v.photo; a.target = '_blank'; a.rel = 'noopener'; box.append(a); }
@@ -172,21 +219,29 @@ function voucher(v, shot) {
   show('one');
 }
 function all() {
-  const box = $('all'); box.textContent = ''; box.append(el('h1', '', 'My spending'));
-  if (!list.length) box.append(el('p', '', 'Nothing here yet. Spending you add on this page will be listed by month.'));
-  const byMonth = {};
-  list.forEach(v => { (byMonth[v.date.slice(0, 7)] = byMonth[v.date.slice(0, 7)] || []).push(v); });
+  const box = $('all'); box.textContent = ''; box.append(el('h1', '', 'My records'));
+  const every = [...list.map(v => ({ ...v, out: true })), ...income];
+  if (!every.length) box.append(el('p', '', 'Nothing here yet. What you add on this page will be listed by month.'));
+  const byMonth = {}, add = rows => rows.reduce((t, v) => t + v.amount, 0);
+  every.forEach(v => { (byMonth[v.date.slice(0, 7)] = byMonth[v.date.slice(0, 7)] || []).push(v); });
   Object.keys(byMonth).sort().reverse().forEach(m => {
-    const sum = el('div', 'sum'), rows = byMonth[m].sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no));
-    sum.append(el('span', '', m ? `${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}` : 'No date'), el('b', '', money(rows.reduce((t, v) => t + v.amount, 0)))); box.append(sum);
+    const rows = byMonth[m].sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no)), sum = el('div', 'sum');
+    const spent = el('div'), got = el('div');
+    spent.append(el('small', '', 'Spent'), el('b', '', money(add(rows.filter(v => v.out && v.type !== PASSED)))));
+    got.append(el('small', '', 'Tips and other'), el('b', 'in', money(add(rows.filter(v => !v.out && v.type !== 'Delivery fee')))));
+    box.append(el('h1', '', m ? `${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}` : 'No date'), sum); sum.append(spent, got);
     rows.forEach(v => {
-      const b = el('button', 'li'), left = el('span'); left.append(el('b', '', v.what), el('small', '', `${v.no}, ${nice(v.date).replace(/ \d{4}$/, '')}, ${v.photo ? 'photo' : 'no photo'}`));
-      b.append(left, el('b', '', money(v.amount))); b.onclick = () => voucher(v); box.append(b);
+      const b = el('button', 'li'), left = el('span'), day = nice(v.date).replace(/ \d{4}$/, '');
+      const note = v.out ? (v.type === PASSED ? 'paid to runner' : v.photo ? 'photo' : 'no photo') : v.type === 'Delivery fee' ? (v.paidBy ? 'delivery fee, runner paid' : 'delivery fee, runner not paid yet') : v.type.toLowerCase();
+      left.append(el('b', '', v.what), el('small', '', `${v.no}, ${day}, ${note}`));
+      b.append(left, el('b', v.out ? '' : 'in', (v.out ? '' : '+') + money(v.amount))); b.onclick = () => voucher(v); box.append(b);
     });
   });
   show('all');
 }
-$('tAdd').onclick = () => show('add');
+$('tAdd').onclick = () => setMode('out');
+$('tIn').onclick = () => setMode('in');
+$('due').onclick = () => setMode('pay');
 $('tAll').onclick = async () => { all(); try { await load(); if (!$('all').hidden) all(); } catch (e) { say(e.message, true); } };
 $('long').onclick = () => { $('code').inputMode = 'text'; $('code').placeholder = 'Long passcode'; $('code').setAttribute('aria-label', 'Long passcode'); $('long').hidden = true; $('code').value = ''; $('code').focus(); };
 $('login').onsubmit = async e => {
