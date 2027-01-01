@@ -82,7 +82,11 @@ async function drawReceipt(r, d, forPrint) {
   rule();
   pair('Receipt no.', r.receipt, true);
   pair('Date', r.issued, true);
+  if (forPrint && r.orderNo) pair('Order no.', r.orderNo, true);
   if (forPrint && r.customer) pair('Anggun\u2019s name', r.customer, true);
+  else if (forPrint) { // no name in the order sheet: a line to write it on
+    pair('Anggun\u2019s name', ''); const from = width('Anggun\u2019s name') + 16; x.lineWidth = 1.5; x.beginPath(); x.moveTo(from, y + 2); x.lineTo(W, y + 2); x.stroke();
+  }
   if (forPrint && r.refs && r.refs.length) pair('Payment ref', r.refs.join(', '), true);
   rule();
   r.items.forEach((i, n) => {
