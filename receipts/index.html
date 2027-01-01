@@ -52,7 +52,7 @@ label.no{color:#777}input[type=checkbox]{width:22px;height:22px;margin:0;accent-
   <section id="done" hidden></section>
 </main>
 <div class="bar" id="pickBar" hidden><button id="all"></button><button id="view">Preview</button><button id="make" class="main"></button></div>
-<div class="bar" id="doneBar" hidden><button id="back">Back</button><button id="pdf">Download PDF</button><button id="share" class="main"></button></div>
+<div class="bar" id="doneBar" hidden><button id="back">Back</button><button id="pdf">Download PDF</button><button id="each" hidden></button><button id="share" class="main"></button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="/receipt.js?v=3"></script>
 <script>
@@ -140,7 +140,7 @@ async function build(list, info, preview) {
   let pages = '';
   for (const r of list) {
     const canvas = await drawReceipt(preview && !r.receipt ? { ...r, receipt: 'Preview', issued: 'Preview' } : r, info, true);
-    made.push({ canvas, file: await receiptFile(canvas, r.receipt || 'preview') });
+    made.push({ canvas, who: r.customer, file: await receiptFile(canvas, r.receipt || 'preview') });
     const img = el('img', 'pic'), n = made.length;
     img.src = canvas.toDataURL(); img.alt = `Receipt ${r.receipt} for ${r.customer}`; img.style.page = 'r' + n;
     pages += `@page r${n}{size:58mm ${Math.max(59, Math.ceil(canvas.height * 48 / canvas.width) + 2)}mm;margin:0}`; // page as long as the receipt
@@ -163,7 +163,7 @@ async function build(list, info, preview) {
   }
   const pics = $('done').querySelectorAll('.pic'); if (pics.length) pics[pics.length - 1].classList.add('last');
   $('pages').textContent = pages;
-  strips = onPhone() ? await joinReceipts(made.map(m => m.canvas)) : []; nextStrip = 0; printLabel();
+  turn = 0; printButtons();
   say(preview ? 'Preview only. No receipt numbers used.' : `${made.length} receipt${made.length === 1 ? '' : 's'} ready.`); show('done');
 }
 $('view').onclick = () => build(chosen(), details, true);
@@ -177,51 +177,40 @@ $('make').onclick = async () => {
   } catch (e) { buttons(); say('Could not connect. If you try again, the receipt numbers stay the same.', true); }
 };
 
-// Phones: thermal printing apps take one picture at a time, so all the receipts go in one long picture with a cut line between them.
-let strips = [], nextStrip = 0;
-async function joinReceipts(list) {
-  const gap = 90, most = 15000, full = c => c.height + gap; // a phone cannot make a picture much longer than this
-  const long = list.reduce((sum, c) => sum + full(c), 0), scale = Math.max(.5, Math.min(1, most / long)), parts = [[]];
-  let used = 0;
-  list.forEach(c => {
-    if (used && (used + full(c)) * scale > most) { parts.push([]); used = 0; }
-    parts[parts.length - 1].push(c); used += full(c);
-  });
-  const files = [];
-  for (const part of parts) {
-    const out = document.createElement('canvas'), x = out.getContext('2d');
-    out.width = Math.round(part[0].width * scale); out.height = Math.ceil(part.reduce((sum, c) => sum + full(c), 0) * scale);
-    x.fillStyle = '#fff'; x.fillRect(0, 0, out.width, out.height); x.scale(scale, scale);
-    let y = 0;
-    part.forEach((c, i) => {
-      x.drawImage(c, 0, y); y += full(c);
-      if (i === part.length - 1) return;
-      x.strokeStyle = '#000'; x.lineWidth = 4; x.setLineDash([16, 14]);
-      x.beginPath(); x.moveTo(0, y - gap / 2); x.lineTo(c.width, y - gap / 2); x.stroke();
-    });
-    files.push(await receiptFile(out, 'receipts' + (parts.length > 1 ? '-' + (files.length + 1) : '')));
-    out.width = out.height = 0; // gives the memory back
-  }
-  return files;
-}
-const printLabel = () => { $('share').textContent = !onPhone() || strips.length < 2 ? 'Print' : `Print part ${nextStrip + 1} of ${strips.length}`; };
-$('share').onclick = async () => {
-  if (!onPhone()) return window.print();
-  try {
-    const files = [strips[nextStrip]];
-    if (navigator.canShare && navigator.canShare({ files })) await navigator.share({ files }); else await shareReceipts(files);
-    nextStrip = (nextStrip + 1) % strips.length; printLabel();
-  } catch (e) { if (e.name !== 'AbortError') say('Sharing did not work. Use Download PDF instead.', true); } // closed without printing: same part again
-};
-$('pdf').onclick = () => { // one PDF, one 58mm page per receipt
+// One PDF, one 58mm page for each receipt, so a printing app prints them one after another at full size.
+function receiptPdf() {
   let doc;
   made.forEach(({ canvas }) => {
     const h = canvas.height * 48 / canvas.width, size = [58, h + 6], way = h + 6 < 58 ? 'l' : 'p';
     if (doc) doc.addPage(size, way); else doc = new jspdf.jsPDF({ unit: 'mm', format: size, orientation: way });
     doc.addImage(canvas.toDataURL('image/png'), 'PNG', 5, 3, 48, h, undefined, 'FAST');
   });
-  saveFile(doc.output('blob'), 'receipts.pdf');
+  return new File([doc.output('blob')], 'receipts.pdf', { type: 'application/pdf' });
+}
+// Phones: "Print 1 of 5" gives the printing app one receipt at a time, "Print all" gives it the PDF.
+let turn = 0;
+function printButtons() {
+  const phone = onPhone(), many = made.length > 1;
+  $('pdf').hidden = phone; $('each').hidden = !phone || !many;
+  $('each').textContent = `Print ${turn + 1} of ${made.length}`;
+  $('share').textContent = phone && many ? 'Print all' : 'Print';
+}
+async function give(file) { // false when the share list was closed without choosing anything
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] }); else saveFile(file, file.name);
+    return true;
+  } catch (e) { if (e.name !== 'AbortError') say('Sharing did not work. Please tap again.', true); return false; }
+}
+$('each').onclick = async () => {
+  if (!await give(made[turn].file)) return;
+  turn++;
+  const done = turn === made.length;
+  if (done) turn = 0;
+  say(done ? `That was the last one, all ${made.length} sent.` : 'Next: ' + (made[turn].who || 'no name')); printButtons();
+  $('msg').scrollIntoView({ block: 'center' });
 };
+$('share').onclick = () => !onPhone() ? window.print() : give(made.length > 1 ? receiptPdf() : made[0].file);
+$('pdf').onclick = () => saveFile(receiptPdf(), 'receipts.pdf');
 $('back').onclick = () => { say(''); load(); };
 if (!RECEIPT_URL) say('Not connected yet.', true); else if (code) load(); else show('login');
 </script>
